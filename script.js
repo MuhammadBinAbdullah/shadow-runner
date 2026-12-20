@@ -12,6 +12,8 @@ const VEHICLES = [["Skateboard",0,"#ff8a5c",0],["Scooter",0,"#5ff5d0",150],["Bic
 // indexes 0-15: ten can be bought with coins (price), the rest come from rolls; 16-21 are premium cars
 const SKINS = [["Shadow",0,"#05030d",0],["Crimson Tongue",0,"#8c1230",1],["Cross-eyed Ocean",1,"#0b5d86",2],["Mustache Forest",1,"#1d6b43",4],["Cool Gold",2,"#b8860b",6],
   ["Derpy",2,"#7a4bd0",5],["Cyclops",3,"#d6542a",3],["Zombie",3,"#5a8a4a",7],["Alien",3,"#4fe0a0",8],["King",4,"#ffcc33",9],
+  ["Buck Teeth Bob",0,"#8a5a2b",14],["Dizzy Dan",0,"#3d7cc9",15],["Shocked Sam",1,"#c9a227",16],["Wink Willy",1,"#c94f7c",17],["Sleepy Sid",2,"#4a6b8a",18],["Big Nose Ned",2,"#a05a2c",19],
+  ["Stern Steve",0,"#2b2f3a",20],["Angry Andy",1,"#8c1c1c",21],["Calm Monk",2,"#b8742a",22],["Cold Eyes",3,"#2c4a6b",23],["Determined Dave",3,"#1f6b4a",24],["Grim Gus",4,"#3a1f4a",25],
   ["Rockstar Rex",5,"#7a1fa2",10],["Pop Queen Luna",5,"#e0457b",11],["Captain Thunder",5,"#1d4fd8",12],["Wizard Merlo",5,"#5b3ca8",13]];   // rarity 5 = premium (never rolled)
 // key, name, seconds, price, description
 const ABIL = [["shield","Forcefield",5,150,"5s immunity"],["slow","Slow Motion",5,120,"game 2x slower, 5s"],["magnet","Coin Puller",15,150,"pulls coins, 15s"],
@@ -19,7 +21,9 @@ const ABIL = [["shield","Forcefield",5,150,"5s immunity"],["slow","Slow Motion",
   ["revive","Revive",0,300,"revives you once"],["dash","Air Dash",0.7,200,"premium: dash forward, immune"]];
 const PREMIUM_ABIL = ["revive", "clone", "dash"];   // paid premium abilities
 const PREMIUM_INFO = "Pay with JazzCash, then enter the code the owner sends you.";
-const CODE_HASHES = [];   // add hashes of the codes you sell: in the browser console run shadowHash("YOURCODE")
+// Separate premium codes for each kind. Test codes: SHADOW-CARS, SHADOW-HEROES, SHADOW-POWERS (delete them before you publish).
+// To make your own: in the browser console run shadowHash("YOURCODE") and paste the number into the right list.
+const CODE_HASHES = { vehicle:[4393131858528678], skin:[7944862090601713], ability:[4257020437404323] };
 const hashCode = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); };
 window.shadowHash = hashCode;
@@ -30,29 +34,40 @@ const BASE_LEVELS = [
   ["Twilight Hills","#1b1147","#ff8a70","#3b1d55","",["spike","rocks"]],
   ["Neon City","#050a2a","#1f7a8c","#14213d","city",["spike","bar","mace"]],
   ["Desert Heat","#d9793f","#ffd89c","#a3522f","",["spike","tall","zap","train"]],
-  ["Deep Forest","#0f3d33","#9fd8a0","#14523a","leaf",["bar","spike","tall","turret","train"]],
-  ["Snow Peaks","#4a6fa5","#e8f4ff","#8aa9c9","snow",["spike","saw","laser","train"]],
-  ["Rainy Docks","#1c2733","#607489","#22303f","rain",["bar","saw","tall","mace","zap","train"]],
-  ["Coral Coast","#0077a8","#ffc2a1","#00587a","",["drone","spike","saw","mace","zap","train"]],
-  ["Volcano","#2b0504","#e8542f","#4a0f0a","ember",["tall","saw","drone","rocks","laser","train"]],
-  ["Candy Sky","#8e5bd6","#ffc1e3","#b06ac9","snow",["bar","drone","saw","spike","mace","turret","zap","train"]],
-  ["Outer Space","#000008","#2a1b5e","#17103a","stars",["spike","bar","tall","saw","drone","rocks","mace","zap","laser","turret","train"]]];
+  ["Deep Forest","#0f3d33","#9fd8a0","#14523a","leaf",["bar","spike","tall","turret","train","fbar"]],
+  ["Snow Peaks","#4a6fa5","#e8f4ff","#8aa9c9","snow",["spike","saw","laser","train","fbar"]],
+  ["Rainy Docks","#1c2733","#607489","#22303f","rain",["bar","saw","tall","mace","zap","train","fbar"]],
+  ["Coral Coast","#0077a8","#ffc2a1","#00587a","",["drone","spike","saw","mace","zap","train","fbar"]],
+  ["Volcano","#2b0504","#e8542f","#4a0f0a","ember",["tall","saw","drone","rocks","laser","train","fbar"]],
+  ["Candy Sky","#8e5bd6","#ffc1e3","#b06ac9","snow",["bar","drone","saw","spike","mace","turret","zap","train","fbar"]],
+  ["Outer Space","#000008","#2a1b5e","#17103a","stars",["spike","bar","tall","saw","drone","rocks","mace","zap","laser","turret","train","fbar"]]];
 
-const ALL_OBS = ["spike","bar","tall","saw","drone","rocks","mace","zap","laser","turret","train"];
+const ALL_OBS = ["spike","bar","tall","saw","drone","rocks","mace","zap","laser","turret","train","fbar"];
 const LEVELS = Array.from({ length:20 }, (_, i) => { const b = BASE_LEVELS[i % 10]; return i < 10 ? b : [b[0] + " II", b[1], b[2], b[3], b[4], ALL_OBS]; });
-let save = { coins:0, unlocked:1, owned:[0], vehicle:0, skins:[0], skin:0, up:{}, ab:{}, reach:{}, premium:false };
+const fresh = () => ({ coins:0, unlocked:1, owned:[0], vehicle:0, skins:[0], skin:0, up:{}, ab:{}, reach:{}, premium:false, prem:{}, abOwned:[], abEquip:"" });
+let save = fresh();
 try { Object.assign(save, JSON.parse(localStorage.getItem("shadowRunnerSave"))); } catch (e) {}
 const store = () => { try { localStorage.setItem("shadowRunnerSave", JSON.stringify(save)); } catch (e) {} };
-const syncPremium = () => { if (save.premium) VEHICLES.forEach((k, i) => { if (k[1] === 5 && !save.owned.includes(i)) save.owned.push(i); });
-  if (save.premium) SKINS.forEach((k, i) => { if (k[1] === 5 && !save.skins.includes(i)) save.skins.push(i); }); };
-syncPremium();
+const unlocked = cat => !!(save.prem && save.prem[cat]);
+const syncPremium = () => {   // gives premium items only for sections that were unlocked with their own code
+  save.premium = false;       // older builds unlocked everything with one code: that is cancelled
+  [["vehicle", VEHICLES, "owned"], ["skin", SKINS, "skins"]].forEach(([cat, list, key]) => {
+    if (unlocked(cat)) list.forEach((k, n) => { if (k[1] === 5 && !save[key].includes(n)) save[key].push(n); });
+    else { save[key] = save[key].filter(n => list[n][1] < 5); if (!save[key].includes(save[cat])) save[cat] = 0; }
+  });
+  const pa = PREMIUM_ABIL.map(k => ABIL.findIndex(a => a[0] === k));
+  if (unlocked("ability")) pa.forEach(n => { if (!save.abOwned.includes(n)) save.abOwned.push(n); });
+  else { save.abOwned = save.abOwned.filter(n => !pa.includes(n)); if (PREMIUM_ABIL.includes(save.abEquip)) save.abEquip = ""; }
+};
+syncPremium(); store();
 const upg = (v = save.vehicle) => save.up[v] || (save.up[v] = { armor:0, magnet:0, spring:0 });
 
 let W = 800, H = 450, ground = 360, state = "loading", level = 0, last = 0, time = 0, scroll = 0, audio, touchY = 0;
-let p = { x:110, y:360, vy:0, jumps:0, slide:0, safe:0, armor:0 };
+let p = { x:110, y:360, vy:0, jumps:0, slide:0, safe:0, armor:0, djCd:0 };
 let things = [], sparks = [], pops = [], speed = 0, distance = 0, coins = 0, gap = 0;
 const goal = () => 4000 + level * 700;
 let musicOn = !save.musicOff;
+let abUsed = false;
 let fx = {}, reach = 0, shown = [], trayOpen = false, abNote = "";
 
 function resize() {
@@ -84,32 +99,42 @@ function show(title, body) {
 function menu() {
   state = "menu"; things = [];
   show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("levels","Play",0,'class="main"')}
-    ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}</div>
-    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Use the ABILITY button (or Q) during a run.</p><p><small>Version 18 - background music</small></p>`);
+    ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}${btn("resetAsk","Reset progress")}</div>
+    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 23 - abilities inside the game</small></p>`);
+}
+function resetAsk() {
+  show("Reset progress?", `<p>This deletes your coins, levels, vehicles, characters, upgrades, abilities and premium unlocks. It cannot be undone.</p>
+    <div class="menu">${btn("resetDo","Yes, reset everything",0,'class="main"')}${btn("menu","Cancel")}</div>`);
+}
+function resetDo() {
+  const off = save.musicOff;
+  save = fresh(); save.musicOff = off; fx = {}; trayOpen = false;
+  try { localStorage.removeItem("shadowRunnerSave"); } catch (e) {}
+  syncPremium(); store(); beep(300, 120, 0.3); menu();
 }
 function levels() {
   show("Levels", `<div class="grid">${LEVELS.map((l, i) => btn("start", `${i + 1}. ${l[0]}<small>${i < save.unlocked ? "Best " + Math.round((save.reach[i] || 0) * 100) + "%" : "Locked"}</small>`, i,
     i < save.unlocked ? "" : "disabled")).join("")}</div><div class="menu">${btn("menu","Back")}</div>`);
 }
 function card(kind, list, i, owned, sel) {
-  const has = owned.includes(i), r = RAR[list[i][1]], price = kind === "vehicle" ? list[i][3] : null;
-  const label = sel === i ? "Selected" : has ? "Select" : typeof price === "number" ? price + " coins" : "Locked";
+  const has = owned.includes(i), r = RAR[list[i][1]];
   return btn(kind, `<canvas width="140" height="90" ${has ? "" : 'style="filter:brightness(0)"'} data-v="${kind === "vehicle" ? i : save.vehicle}" data-s="${kind === "skin" ? i : save.skin}"></canvas>
-    <b>${list[i][0]}</b>${r[0] === "Premium" ? "<br><small>Premium</small>" : ""}<small>${label}</small>`, i,
-    `class="${sel === i ? "on" : ""}" style="border-color:${r[1]}" ${has || (typeof price === "number" && save.coins >= price) ? "" : "disabled"}`);
+    <b>${list[i][0]}</b>${r[0] === "Premium" ? "<br><small>Premium</small>" : ""}<small>${sel === i ? "Selected" : has ? "Select" : "Locked"}</small>`, i,
+    `class="${sel === i ? "on" : ""}" style="border-color:${r[1]}" ${has ? "" : "disabled"}`);
 }
 function previews() {
-  $("panel").querySelectorAll("canvas").forEach(c => rider(c.getContext("2d"), 70, 80, +c.dataset.v, +c.dataset.s));
+  $("panel").querySelectorAll("canvas").forEach(c => c.dataset.i ? icon(c.getContext("2d"), c.dataset.i) : rider(c.getContext("2d"), 70, 80, +c.dataset.v, +c.dataset.s));
 }
-const ODDS = `<p><small>Every roll gives a random item you cannot buy directly. Better ones are harder to get. Duplicates give 400 coins back.</small></p>`;
+const ODDS = `<p><small>Every roll gives a random item. Better ones are harder to get. Duplicates give 40% of the cost back.</small></p>`;
 function shop(note = "") {
   const u = upg(), pick = f => VEHICLES.map((_, i) => i).filter(f).map(i => card("vehicle", VEHICLES, i, save.owned, save.vehicle)).join("");
   show("Vehicles", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}
-    <h2>Buy with coins</h2><div class="grid">${pick(i => typeof VEHICLES[i][3] === "number")}</div>
+    <h2>Common vehicles</h2><div class="menu">${btn("roll","Roll a common vehicle - 300 coins","common",'class="main"')}</div>
+    <div class="grid">${pick(i => typeof VEHICLES[i][3] === "number")}</div>
     <h2>Special vehicles</h2><div class="menu">${btn("roll","Roll a special vehicle - 1000 coins","vehicle",'class="main"')}</div>${ODDS}
     <div class="grid">${pick(i => VEHICLES[i][3] === null && VEHICLES[i][1] < 5)}</div>
     <h2>Premium cars</h2><p><small>${PREMIUM_INFO}</small></p><div class="grid">${pick(i => VEHICLES[i][1] === 5)}</div>
-    <div class="menu">${save.premium ? "" : btn("premium","Unlock premium - pay with JazzCash","vehicle") + btn("redeem","I have a premium code","vehicle")}</div>
+    <div class="menu">${unlocked("vehicle") ? "" : btn("premium","Unlock premium cars - pay with JazzCash","vehicle") + btn("redeem","I have a premium cars code","vehicle")}</div>
     <h2>Upgrades</h2><p>For your ${VEHICLES[save.vehicle][0]}</p><div class="grid">${UPGRADES.map(([key, label]) => {
       const n = u[key], price = 100 * (n + 1);
       return btn("upgrade", `${label}<small>Level ${n}/3 ${n < 3 ? "- " + price + " coins" : "(max)"}</small>`, key, n > 2 || save.coins < price ? "disabled" : "");
@@ -122,57 +147,63 @@ function skins(note = "") {
     <div class="grid">${idx(false).map(i => card("skin", SKINS, i, save.skins, save.skin)).join("")}</div>
     <h2>Premium characters</h2><p><small>${PREMIUM_INFO}</small></p>
     <div class="grid">${idx(true).map(i => card("skin", SKINS, i, save.skins, save.skin)).join("")}</div>
-    <div class="menu">${save.premium ? "" : btn("premium","Unlock premium - pay with JazzCash","skin") + btn("redeem","I have a premium code")}${btn("menu","Back")}</div>`);
+    <div class="menu">${unlocked("skin") ? "" : btn("premium","Unlock premium characters - pay with JazzCash","skin") + btn("redeem","I have a premium characters code","skin")}${btn("menu","Back")}</div>`);
   previews();
 }
+const ROLL_COST = { vehicle:1000, common:300, skin:1000, ability:1000 };
 function roll(kind) {
-  const list = kind === "vehicle" ? VEHICLES : SKINS, owned = kind === "vehicle" ? save.owned : save.skins, back = kind === "vehicle" ? shop : skins;
-  if (save.coins < 1000) return back("Not enough coins. A roll costs 1000.");
-  save.coins -= 1000;
-  let r = Math.random() * 100, ri = 0;
-  for (; ri < 4 && (r -= RAR[ri][2]) >= 0; ri++);
-  const can = list.map((_, i) => i).filter(i => list[i][1] < 5 && (list !== VEHICLES || list[i][3] === null)), same = can.filter(i => list[i][1] === ri);
-  const items = same.length ? same : can, pick = items[Math.random() * items.length | 0];
-  const dup = owned.includes(pick); if (dup) save.coins += 400; else owned.push(pick);
+  const cost = ROLL_COST[kind], back = { vehicle:shop, common:shop, skin:skins, ability:abilities }[kind];
+  if (save.coins < cost) return back("Not enough coins. This roll costs " + cost + ".");
+  const list = kind === "skin" ? SKINS : kind === "ability" ? ABIL : VEHICLES, owned = kind === "skin" ? save.skins : kind === "ability" ? save.abOwned : save.owned;
+  const can = list.map((_, i) => i).filter(i => kind === "common" ? typeof list[i][3] === "number" : kind === "vehicle" ? list[i][1] < 5 && list[i][3] === null
+    : kind === "skin" ? list[i][1] < 5 : !PREMIUM_ABIL.includes(list[i][0]));
+  let pick;
+  if (kind === "vehicle" || kind === "skin") {   // rarer items are harder to get
+    let r = Math.random() * 100, ri = 0; for (; ri < 4 && (r -= RAR[ri][2]) >= 0; ri++);
+    const same = can.filter(i => list[i][1] === ri), items = same.length ? same : can; pick = items[Math.random() * items.length | 0];
+  } else pick = can[Math.random() * can.length | 0];
+  save.coins -= cost;
+  const dup = owned.includes(pick), refund = Math.round(cost * 0.4); if (dup) save.coins += refund; else owned.push(pick);
   store();
-  const vs = i => kind === "vehicle" ? [i, save.skin] : [save.vehicle, i];
+  const draw = (c, i) => { c.clearRect(0, 0, 140, 90); if (kind === "ability") { c.save(); c.translate(46, 21); icon(c, ABIL[i][0]); c.restore(); } else if (kind === "skin") rider(c, 70, 80, save.vehicle, i); else rider(c, 70, 80, i, save.skin); };
   show("Rolling...", `<canvas id="rc" width="140" height="90"></canvas>`);
-  let n = 0;
-  let iv; iv = setInterval(() => {
-    const c = $("rc").getContext("2d"), [v, sk] = vs(Math.random() * list.length | 0);
-    c.clearRect(0, 0, 140, 90); rider(c, 70, 80, v, sk); beep(300 + n * 60, 400 + n * 60, 0.05);
-    if (++n > 10) { clearInterval(iv); result(); }
-  }, 90);
+  let n = 0, iv; iv = setInterval(() => { draw($("rc").getContext("2d"), can[Math.random() * can.length | 0]); beep(300 + n * 60, 400 + n * 60, 0.05); if (++n > 10) { clearInterval(iv); result(); } }, 90);
   function result() {
-    const [v, sk] = vs(pick), rr = RAR[list[pick][1]];
-    show(`${list[pick][0]}!`, `<canvas width="140" height="90" data-v="${v}" data-s="${sk}"></canvas><p>${dup ? "Duplicate: 400 coins back." : "New!"} Coins: ${save.coins}</p>
-      <div class="menu">${btn(kind, "Use it", pick, 'class="main"')}${btn("roll", "Roll again - 1000 coins", kind)}${btn(kind === "vehicle" ? "shop" : "skins", "Back")}</div>`);
-    $("panel").querySelector("h1").style.color = rr[1]; previews(); beep(500, 1500, 0.4);
+    const name = kind === "ability" ? ABIL[pick][1] : list[pick][0];
+    const attr = kind === "ability" ? `width="48" height="48" data-i="${ABIL[pick][0]}"` : `width="140" height="90" data-v="${kind === "skin" ? save.vehicle : pick}" data-s="${kind === "skin" ? pick : save.skin}"`;
+    const use = kind === "skin" ? btn("skin", "Use it", pick, 'class="main"') : kind === "ability" ? btn("equip", "Equip it", ABIL[pick][0], 'class="main"') : btn("vehicle", "Use it", pick, 'class="main"');
+    show(name + "!", `<canvas ${attr}></canvas><p>${dup ? "Duplicate: " + refund + " coins back." : "New!"} Coins: ${save.coins}</p>
+      <div class="menu">${use}${btn("roll", "Roll again - " + cost + " coins", kind)}${btn(back === shop ? "shop" : back === skins ? "skins" : "abilities", "Back")}</div>`);
+    $("panel").querySelector("h1").style.color = kind === "ability" ? "#5ff5d0" : RAR[list[pick][1]][1]; previews(); beep(500, 1500, 0.4);
   }
 }
-function abil(note = "") {
-  show("Abilities", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<div class="grid">${ABIL.map(([k, name, , price, info]) => k === "dash" && !save.premium
-    ? btn("premium", `${name}<small>Premium: pay with JazzCash</small>`, k)
-    : btn("buyab", `${name}<small>${info}<br>Owned ${save.ab[k] || 0} - ${price} coins</small>`, k, save.coins < price ? "disabled" : "")).join("")}</div>
-    <p><small>Use abilities during a run with the buttons or keys 1-7. Revive works by itself.</small></p><div class="menu">${btn("menu","Back")}</div>`);
+function abilities(note = "") {
+  const card = k => { const i = ABIL.findIndex(a => a[0] === k), a = ABIL[i], has = save.abOwned.includes(i), eq = save.abEquip === k;
+    return btn("equip", `<canvas width="48" height="48" data-i="${k}" ${has ? "" : 'style="filter:brightness(0)"'}></canvas><b>${a[1]}</b><small>${eq ? "Equipped" : has ? "Equip" : "Locked"}</small><small>${a[4]}</small>`, k, `class="${eq ? "on" : ""}" ${has ? "" : "disabled"}`); };
+  show("Abilities", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<p><small>Equip one ability. It shows up as a button in every run and works once per run. To change it, come back here.</small></p>
+    <div class="menu">${btn("roll","Roll an ability - 1000 coins","ability",'class="main"')}</div>${ODDS}
+    <div class="grid">${ABIL.filter(a => !PREMIUM_ABIL.includes(a[0])).map(a => card(a[0])).join("")}</div>
+    <h2>Premium abilities</h2><p><small>${PREMIUM_INFO}</small></p><div class="grid">${PREMIUM_ABIL.map(card).join("")}</div>
+    <div class="menu">${unlocked("ability") ? "" : btn("premium","Unlock premium abilities - pay with JazzCash","ability") + btn("redeem","I have a premium abilities code","ability")}${btn("resume","Back to game",0,'class="main"')}</div>`);
+  previews();
+}
+function openAbilities() {   // abilities are managed inside a run: the game pauses while you roll or equip
+  if (state !== "run") return;
+  state = "pause"; trayOpen = false; abilities();
 }
 function premium(from) {
   if (PREMIUM_URL) window.open(PREMIUM_URL, "_blank");
   const note = PREMIUM_URL ? PREMIUM_INFO : "Payment link is not set up yet. " + PREMIUM_INFO;
-  from === "vehicle" ? shop(note) : from === "ability" ? premiumAbility(note) : skins(note);
-}
-let wantedAbility = "";
-function premiumAbility(note = "", name = wantedAbility) {   // tapping a locked premium ability pauses the run and offers the purchase
-  wantedAbility = name; state = "pause"; trayOpen = false;
-  show("Premium ability", `<p><b>${name}</b> is a premium ability.</p><p>${save.premium ? "Premium is unlocked." : PREMIUM_INFO}</p>${note ? `<p>${note}</p>` : ""}
-    <div class="menu">${save.premium ? "" : btn("premium", "Buy premium - pay with JazzCash", "ability") + btn("redeem", "I have a premium code", "ability")}${btn("resume", "Back to game", 0, 'class="main"')}</div>`);
+  from === "vehicle" ? shop(note) : from === "ability" ? abilities(note) : skins(note);
 }
 function redeem(from) {
-  const back = from === "vehicle" ? shop : from === "ability" ? premiumAbility : skins;
+  const back = from === "vehicle" ? shop : from === "ability" ? abilities : skins;
   const code = (window.prompt("Enter your premium code:") || "").trim().toUpperCase();
   if (!code) return back();
-  if (!CODE_HASHES.includes(hashCode(code))) return back("That code is not valid.");
-  save.premium = true; syncPremium(); store(); beep(500, 1600, 0.4); back("Premium unlocked: premium characters, premium cars and Air Dash.");
+  const cat = from === "vehicle" || from === "ability" ? from : "skin";   // each kind of premium has its own codes
+  if (!CODE_HASHES[cat].includes(hashCode(code))) return back("That code is not valid for this section.");
+  save.prem = save.prem || {}; save.prem[cat] = true; syncPremium(); store(); beep(500, 1600, 0.4);
+  back({ vehicle:"Premium cars unlocked!", skin:"Premium characters unlocked!", ability:"Premium abilities unlocked: Revive, Shadow Clone and Air Dash." }[cat]);
 }
 function icon(c, k) {   // small drawn logos for the ability panel
   const R = "#ff4d6d", Wh = "#fff", B = "#5ff5d0", Y = "#ffd45c", N = "#0e2a6b";
@@ -188,30 +219,16 @@ function icon(c, k) {   // small drawn logos for the ability panel
     dot(c, 31, 13, 5, Wh); line(c, Wh, 5, [31, 18], [31, 30], [25, 40]); line(c, Wh, 5, [31, 30], [37, 40]); }
   if (k === "dash") { shape(c, Wh, [7, 11], [20, 24], [7, 37], [14, 37], [27, 24], [14, 11]); shape(c, Wh, [22, 11], [35, 24], [22, 37], [29, 37], [42, 24], [29, 11]); }
 }
-function buildAbil() {
-  const free = ABIL.filter(a => !PREMIUM_ABIL.includes(a[0])), prem = PREMIUM_ABIL.map(k => ABIL.find(a => a[0] === k));
-  shown = free.concat(prem).map(a => a[0]);   // numbers/keys follow this order: free first, premium below
-  const one = ([k, name, , price]) => {
-    const isPrem = PREMIUM_ABIL.includes(k), locked = isPrem && !save.premium, n = save.ab[k] || 0, i = shown.indexOf(k);
-    const sub = locked ? "BUY PREMIUM" : k === "revive" ? "(PASSIVE) " + (n ? "x" + n : price) : n ? "x" + n : price;
-    return `<button data-k="${k}" class="ab ${isPrem ? "prem" : ""} ${locked ? "locked" : ""}"><canvas width="48" height="48" data-i="${k}"></canvas><span>${i + 1}. ${name}</span><small>${sub}</small></button>`;
-  };
-  $("abil").innerHTML = `<div id="abtray" ${trayOpen ? "" : "hidden"}><p>${abNote || "Game paused. Pick an ability, or press Q / ABILITY to continue."}</p>${free.map(one).join("")}
-    <h3>Premium</h3>${prem.map(one).join("")}</div>
-    <button id="abtn"><span>ABILITY</span><canvas width="48" height="48" data-i="main"></canvas><em>Q</em></button>`;
+function buildAbil() {   // your equipped ability (if any) plus the Abilities button for rolling and equipping
+  const a = ABIL.find(x => x[0] === save.abEquip), passive = a && a[0] === "revive";
+  $("abil").innerHTML = (a ? `<button id="abtn" ${passive || abUsed ? "disabled" : ""}><span>${a[1]}</span><canvas width="48" height="48" data-i="${a[0]}"></canvas><small>${passive ? (abUsed ? "USED" : "(PASSIVE)") : abUsed ? "USED" : "Tap or press Q"}</small></button>` : "")
+    + `<button id="abmenu">Abilities</button>`;
   $("abil").querySelectorAll("canvas").forEach(c => icon(c.getContext("2d"), c.dataset.i));
 }
-function note(msg) { abNote = msg; buildAbil(); setTimeout(() => { if (abNote === msg) { abNote = ""; buildAbil(); } }, 2200); }
-function useAbility(k) {   // works in any level: use what you own, or buy one with your saved coins
-  if (state !== "run" || !k) return;
-  const a = ABIL.find(x => x[0] === k);
-  if (PREMIUM_ABIL.includes(k) && !save.premium) return premiumAbility("", a[1]);
-  if (!(save.ab[k] > 0)) {
-    if (save.coins < a[3]) return note("Not enough saved coins for " + a[1] + " (" + a[3] + ").");
-    save.coins -= a[3]; save.ab[k] = 1;
-  }
-  if (k === "revive") { store(); beep(600, 1200, 0.15); return note("Revive ready. It brings you back automatically when you crash."); }
-  save.ab[k]--; fx[k] = a[2]; store(); beep(500, 1400, 0.2); burst(p.x, p.y - 30, "#5ff5d0", 14); trayOpen = false; buildAbil();
+function useAbility() {
+  const a = ABIL.find(x => x[0] === save.abEquip);
+  if (state !== "run" || !a || a[0] === "revive" || abUsed) return;
+  abUsed = true; fx[a[0]] = a[2]; beep(500, 1400, 0.2); burst(p.x, p.y - 30, "#5ff5d0", 14); buildAbil();
 }
 function face(c, x, y, f) {
   const eye = (ex, ey, r = 4, px = 0) => { dot(c, ex, ey, r, "#fff"); dot(c, ex + px, ey, r / 2, "#111"); };
@@ -237,6 +254,18 @@ function face(c, x, y, f) {
   if (f === 13) { shape(c, "#3b2a8c", [x - 12, y - 6], [x + 2, y - 31], [x + 15, y - 6]); dot(c, x + 2, y - 20, 2.5, "#ffd45c"); line(c, "#ffd45c", 2.5, [x - 13, y - 6], [x + 16, y - 6]);   // Wizard Merlo: star hat, round glasses, long white beard
     dot(c, x - 2, y - 1, 5, "#fff"); dot(c, x + 8, y - 1, 5, "#fff"); dot(c, x - 2, y - 1, 2, "#111"); dot(c, x + 8, y - 1, 2, "#111");
     shape(c, "#f2f2f2", [x - 10, y + 3], [x + 14, y + 3], [x + 10, y + 12], [x + 2, y + 26], [x - 7, y + 12]); }
+  if (f === 14) { eye(x - 3, y - 3, 3.5); eye(x + 6, y - 3, 3.5); line(c, "#fff", 2, [x - 4, y + 4], [x + 9, y + 4]); c.fillStyle = "#fff"; c.fillRect(x - 1, y + 4, 4, 6); c.fillRect(x + 4, y + 4, 4, 6); }
+  if (f === 15) { [x - 3, x + 7].forEach(ex => { dot(c, ex, y - 3, 4.5, "#fff"); dot(c, ex, y - 3, 3, "#111"); dot(c, ex, y - 3, 1.5, "#fff"); }); line(c, "#fff", 2, [x - 4, y + 6], [x - 1, y + 4], [x + 2, y + 7], [x + 5, y + 4], [x + 8, y + 6]); dot(c, x + 6, y + 10, 2.5, "#ff6b9a", 3); }
+  if (f === 16) { eye(x - 3, y - 3, 5.5); eye(x + 7, y - 3, 5.5); dot(c, x + 2, y + 8, 3.5, "#111", 4.5); line(c, "#fff", 2, [x - 8, y - 11], [x - 1, y - 12]); line(c, "#fff", 2, [x + 4, y - 12], [x + 12, y - 11]); }
+  if (f === 17) { eye(x - 3, y - 3, 4); line(c, "#fff", 2.5, [x + 3, y - 3], [x + 10, y - 3]); line(c, "#fff", 2, [x - 4, y + 5], [x + 8, y + 5]); dot(c, x + 8, y + 8, 3, "#ff6b9a", 4); }
+  if (f === 18) { line(c, "#fff", 2.5, [x - 7, y - 3], [x - 3, y - 1], [x + 1, y - 3]); line(c, "#fff", 2.5, [x + 4, y - 3], [x + 8, y - 1], [x + 12, y - 3]); dot(c, x + 2, y + 6, 3, "#111"); line(c, "#9ee7ff", 2.5, [x + 2, y + 8], [x + 2, y + 15]); line(c, "#fff", 1.5, [x + 11, y - 15], [x + 16, y - 15], [x + 11, y - 10], [x + 16, y - 10]); }
+  if (f === 19) { dot(c, x + 4, y + 2, 6.5, "#f0a070"); dot(c, x + 2, y, 2, "#ffffff66"); dot(c, x - 4, y - 5, 2.2, "#fff"); dot(c, x + 9, y - 5, 2.2, "#fff"); line(c, "#fff", 1.5, [x - 2, y + 10], [x + 6, y + 10]); }
+  if (f === 20) { dot(c, x - 3, y - 2, 2.2, "#fff"); dot(c, x + 7, y - 2, 2.2, "#fff"); line(c, "#fff", 2.5, [x - 8, y - 6], [x, y - 6]); line(c, "#fff", 2.5, [x + 3, y - 6], [x + 11, y - 6]); line(c, "#ddd", 2, [x - 3, y + 6], [x + 8, y + 6]); }
+  if (f === 21) { line(c, "#fff", 3, [x - 9, y - 9], [x - 1, y - 4]); line(c, "#fff", 3, [x + 12, y - 9], [x + 4, y - 4]); dot(c, x - 3, y - 1, 2.5, "#ff4d4d"); dot(c, x + 7, y - 1, 2.5, "#ff4d4d"); c.fillStyle = "#fff"; c.fillRect(x - 4, y + 4, 13, 5); line(c, "#111", 1, [x - 4, y + 6.5], [x + 9, y + 6.5]); line(c, "#111", 1, [x, y + 4], [x, y + 9]); line(c, "#111", 1, [x + 5, y + 4], [x + 5, y + 9]); }
+  if (f === 22) { line(c, "#fff", 2, [x - 7, y - 2], [x - 3, y - 4], [x + 1, y - 2]); line(c, "#fff", 2, [x + 4, y - 2], [x + 8, y - 4], [x + 12, y - 2]); line(c, "#ddd", 2, [x - 2, y + 5], [x + 2, y + 7], [x + 7, y + 5]); dot(c, x + 3, y - 9, 2, "#ffd45c"); }
+  if (f === 23) { [x - 3, x + 7].forEach(ex => { dot(c, ex, y - 2, 3.5, "#fff"); dot(c, ex, y - 1, 1.5, "#111"); line(c, "#000", 3, [ex - 4, y - 4], [ex + 4, y - 4]); }); line(c, "#e33", 1.5, [x + 10, y - 8], [x + 3, y + 6]); line(c, "#ddd", 2, [x - 2, y + 7], [x + 7, y + 7]); }
+  if (f === 24) { c.fillStyle = "#e0243c"; c.fillRect(x - 11, y - 9, 24, 5); line(c, "#e0243c", 3, [x - 11, y - 7], [x - 19, y - 3]); dot(c, x - 3, y - 1, 2.5, "#fff"); dot(c, x + 7, y - 1, 2.5, "#fff"); line(c, "#fff", 2, [x - 7, y - 3], [x, y - 2]); line(c, "#fff", 2, [x + 4, y - 2], [x + 11, y - 3]); line(c, "#ddd", 2.5, [x - 3, y + 6], [x + 8, y + 6]); }
+  if (f === 25) { dot(c, x - 3, y - 2, 4, "#000"); dot(c, x + 7, y - 2, 4, "#000"); dot(c, x - 3, y - 2, 1.5, "#ff3d66"); dot(c, x + 7, y - 2, 1.5, "#ff3d66"); line(c, "#ddd", 2, [x - 3, y + 8], [x + 2, y + 5], [x + 8, y + 8]); line(c, "#fff", 2, [x - 8, y - 8], [x - 1, y - 6]); }
 }
 function car(c, x, y, col, o) {
   const r = o.wr || 9, h = o.h || 24, top = y - r - h;
@@ -260,8 +289,8 @@ function car(c, x, y, col, o) {
 /* ---------- gameplay ---------- */
 function resume() { state = "run"; $("panel").hidden = true; $("hud").hidden = $("pad").hidden = $("abil").hidden = false; buildAbil(); }
 function start(i) {
-  level = i; things = []; sparks = []; pops = []; distance = coins = 0; gap = 400; speed = 300 + i * 22; fx = {}; reach = 0; trayOpen = false; abNote = ""; $("mark").style.left = Math.round((save.reach[i] || 0) * 100) + "%";
-  p = { x:110, y:ground, vy:0, jumps:0, slide:0, safe:0, armor:upg().armor };
+  level = i; things = []; sparks = []; pops = []; distance = coins = 0; gap = 400; speed = 300 + i * 22; fx = {}; reach = 0; trayOpen = false; abNote = ""; abUsed = false; $("mark").style.left = Math.round((save.reach[i] || 0) * 100) + "%";
+  p = { x:110, y:ground, vy:0, jumps:0, slide:0, safe:0, armor:upg().armor, djCd:0 };
   resume(); beep(440, 660, 0.1);
 }
 function pause() {
@@ -283,8 +312,9 @@ function end(won, cause = "") {
     ${won && level < 19 ? btn("start","Next level",level + 1,'class="main"') : ""}${btn("start",won ? "Replay" : "Restart",level)}
     ${btn("shop","Vehicle shop")}${btn("menu","Main menu")}</div>`);
 }
-function jump() {
-  if (state !== "run" || trayOpen || p.jumps >= 2) return;
+function jump() {   // first press = jump, second press in the air = double jump (10 second cooldown)
+  if (state !== "run" || trayOpen || p.jumps >= 2 || (p.jumps === 1 && p.djCd > 0)) return;
+  if (p.jumps === 1) { p.djCd = 10; burst(p.x, p.y, "#5ff5d0", 12); }
   p.vy = -(690 + upg().spring * 35); p.jumps++; p.slide = 0; beep(280, 620, 0.12); burst(p.x, p.y, "#fff");
 }
 function slide() {
@@ -294,7 +324,7 @@ function slide() {
 }
 function spawn() {
   const types = LEVELS[level][5], type = types[Math.random() * types.length | 0], x = W + 40;
-  let [w, h, lift] = { spike:[34,40,0], tall:[30,85,0], bar:[70,50,38], saw:[40,40,0], drone:[46,26,40], rocks:[60,46,0], mace:[46,46,40], zap:[92,20,20], laser:[92,14,44], turret:[42,42,0], train:[230,60,0] }[type];
+  let [w, h, lift] = { spike:[34,40,0], tall:[30,85,0], bar:[70,50,38], saw:[40,40,0], drone:[46,26,40], rocks:[60,46,0], mace:[46,46,40], zap:[92,20,20], laser:[92,14,44], turret:[42,42,0], train:[230,60,0], fbar:[54,130,40] }[type];
   if (level === 1 && type === "bar") [w, h] = [46, 30]; // smaller boxes in level 2
   things.push({ type, x, y:ground - lift - h, w, h });
   if (type === "train") {   // safe to ride over; the roof holds double-value coins
@@ -309,6 +339,7 @@ function update(dt) {
   if (state === "pause" || state === "end" || trayOpen) return;   // the ability panel pauses the game
   const real = dt; if (fx.slow > 0) dt *= 0.5;
   for (const k in fx) fx[k] = Math.max(0, fx[k] - real);
+  p.djCd = Math.max(0, p.djCd - real);
   time += dt; scroll += (state === "run" ? speed : 60) * dt;
   sparks.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 600 * dt; s.life -= dt; });
   sparks = sparks.filter(s => s.life > 0);
@@ -338,7 +369,7 @@ function update(dt) {
   });
   if (hit) {
     burst(p.x, p.y - 30, "#ff5c7a", 20);
-    if (p.armor > 0) { p.armor--; p.safe = 1.2; beep(180, 90, 0.2); } else if (save.ab.revive > 0) { save.ab.revive--; store(); p.safe = 2; fx.shield = 2; beep(500, 1500, 0.3); } else return end(false, hit);
+    if (p.armor > 0) { p.armor--; p.safe = 1.2; beep(180, 90, 0.2); } else if (save.abEquip === "revive" && !abUsed) { abUsed = true; p.safe = 2; fx.shield = 2; beep(500, 1500, 0.3); buildAbil(); } else return end(false, hit);
   }
   reach = Math.max(reach, Math.min(1, distance / goal()));
   if (distance >= goal()) end(true);
@@ -434,6 +465,11 @@ function draw() {
       for (let i = 1; i < 4; i++) line(ctx, "#ffd45c", 4, [x + i * 17, ground - i * h / 4 + 3], [x + i * 17 + 4, ground - 3]);
       [x + 95, x + w - 30].forEach(wx => dot(ctx, wx, ground - 6, 7, "#222"));
     }
+    if (type === "fbar") {   // floating barrier: too high for one jump, with a gap underneath to slide through
+      ctx.fillStyle = "#4b1fa8"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#8a5cff"; ctx.fillRect(x + 5, y + 5, w - 10, h - 10); ctx.fillStyle = "#d9c8ff55"; ctx.fillRect(x + 10, y + 12, 7, h - 24);
+      for (let i = 0; i < 5; i++) shape(ctx, i % 2 ? "#111" : "#ffd45c", [x + i * w / 5, y + h], [x + (i + 1) * w / 5, y + h], [x + (i + .5) * w / 5, y + h - 12]);
+      [x + 12, x + w - 12].forEach(fx2 => { shape(ctx, "#ff9b3d", [fx2 - 5, y + h], [fx2 + 5, y + h], [fx2, y + h + 14 + Math.sin(time * 30) * 4]); });
+    }
     if (type === "bar") { line(ctx, "#222", 4, [mx, 0], [mx, y]); ctx.fillStyle = "#ff3d66"; ctx.fillRect(x, y, w, h); line(ctx, "#ffd45c", 6, [x + 6, y + h - 8], [x + w - 6, y + h - 8]); }
     if (type === "saw") { for (let a = 0; a < 6.2; a += .78) line(ctx, "#ddd", 6, [mx, my], [mx + Math.cos(a + time * 9) * 23, my + Math.sin(a + time * 9) * 23]); dot(ctx, mx, my, 15, "#ff3d66"); }
     if (type === "rocks") [[0, 26, 30], [14, 32, 46], [38, 22, 34]].forEach(([dx, bw, bh]) => {
@@ -461,7 +497,7 @@ function draw() {
   sparks.forEach(s => dot(ctx, s.x, s.y, s.life * 7, s.color));
   pops.forEach(q => { ctx.globalAlpha = Math.min(1, q.life * 2); ctx.fillStyle = "#ffd45c"; ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center"; ctx.fillText("+2", q.x, q.y); ctx.globalAlpha = 1; });
   if (state === "run") {
-    $("stats").textContent = `Level ${level + 1} | Score ${Math.floor(distance / 20) + coins * 25} | Coins ${coins} (bank ${save.coins}) | Armor ${p.armor} | Revive ${save.ab.revive || 0}` + ABIL.filter(a => fx[a[0]] > 0).map(a => " | " + a[1] + " " + Math.ceil(fx[a[0]])).join("");
+    $("stats").textContent = `Level ${level + 1} | Score ${Math.floor(distance / 20) + coins * 25} | Coins ${coins} (bank ${save.coins}) | Armor ${p.armor} | Double jump ${p.djCd > 0 ? Math.ceil(p.djCd) + "s" : "ready"}` + ABIL.filter(a => fx[a[0]] > 0).map(a => " | " + a[1] + " " + Math.ceil(fx[a[0]])).join("");
     $("bar").style.width = Math.min(100, distance / goal() * 100) + "%";
   }
 }
@@ -508,25 +544,22 @@ function startMusic() {   // browsers only allow sound after a tap or key press,
   } catch (e) {}
 }
 function stopMusic() { clearInterval(MUSIC.timer); MUSIC.timer = 0; }
-const actions = {   music:() => { musicOn = !musicOn; save.musicOff = !musicOn; store(); musicOn ? startMusic() : stopMusic(); state === "pause" ? pauseScreen() : menu(); },
-  menu, levels, shop:() => shop(), skins:() => skins(), abil:() => abil(), premium:f => premium(f), redeem:f => redeem(f), roll,
-  buyab:k => { const a = ABIL.find(x => x[0] === k); if (save.coins >= a[3] && (k !== "dash" || save.premium)) { save.coins -= a[3]; save.ab[k] = (save.ab[k] || 0) + 1; store(); beep(600, 1200, 0.15); } abil(); },
+const actions = { resetAsk, resetDo,   music:() => { musicOn = !musicOn; save.musicOff = !musicOn; store(); musicOn ? startMusic() : stopMusic(); state === "pause" ? pauseScreen() : menu(); },
+  menu, levels, shop:() => shop(), skins:() => skins(), abilities:() => abilities(), equip:k => { if (save.abOwned.includes(ABIL.findIndex(a => a[0] === k))) { save.abEquip = k; store(); } abilities(); }, premium:f => premium(f), redeem:f => redeem(f), roll,
   resume, start:i => start(+i),
-  vehicle:i => { i = +i; const pr = VEHICLES[i][3]; if (!save.owned.includes(i) && typeof pr === "number" && save.coins >= pr) { save.coins -= pr; save.owned.push(i); beep(600, 1200, 0.2); }
-    if (save.owned.includes(i)) { save.vehicle = i; store(); } shop(); },
+  vehicle:i => { i = +i; if (save.owned.includes(i)) { save.vehicle = i; store(); } shop(); },
   skin:i => { if (save.skins.includes(+i)) { save.skin = +i; store(); } skins(); },
   upgrade:key => { const u = upg(), price = 100 * (u[key] + 1); if (u[key] < 3 && save.coins >= price) { save.coins -= price; u[key]++; store(); beep(600, 1200, .2); } shop(); } };
 $("panel").addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) actions[b.dataset.a](b.dataset.i); });
 $("pause").addEventListener("click", pause);
 $("jump").addEventListener("pointerdown", jump);
-$("abil").addEventListener("pointerdown", e => { const b = e.target.closest("[data-k], #abtn"); if (!b) return; if (b.id === "abtn") { trayOpen = !trayOpen; buildAbil(); } else useAbility(b.dataset.k); });
+$("abil").addEventListener("pointerdown", e => { if (e.target.closest("#abtn")) useAbility(); else if (e.target.closest("#abmenu")) openAbilities(); });
 $("slide").addEventListener("pointerdown", slide);
 canvas.addEventListener("pointerdown", e => { touchY = e.clientY; });
 canvas.addEventListener("pointerup", e => e.clientY - touchY > 40 ? slide() : jump());
 addEventListener("keydown", e => {
   if (e.code === "Escape" || e.code === "KeyP") return state === "pause" ? resume() : pause();
-  if (state === "run" && e.code === "KeyQ") { trayOpen = !trayOpen; return buildAbil(); }
-  if (state === "run" && /^Digit[1-8]$/.test(e.code)) return useAbility(shown[+e.code[5] - 1]);
+  if (state === "run" && e.code === "KeyQ") return useAbility();
   if (state !== "run" || !["Space", "ArrowUp", "ArrowDown", "KeyW", "KeyS"].includes(e.code)) return;
   e.preventDefault();
   if (!e.repeat) e.code === "ArrowDown" || e.code === "KeyS" ? slide() : jump();
