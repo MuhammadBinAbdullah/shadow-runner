@@ -5,16 +5,19 @@ const canvas = $("game"), ctx = canvas.getContext("2d");
 
 // name, price, colour
 const RAR = [["Common","#b8c0cc",50],["Uncommon","#5fd35f",28],["Rare","#4aa3ff",15],["Legendary","#ffb02e",6],["Mythic","#ff3df0",1],["Premium","#ffd700",0]];
-const VEHICLES = [["Skateboard",0,"#ff8a5c"],["Scooter",0,"#5ff5d0"],["Bicycle",1,"#ffd45c"],["Go-kart",1,"#ff5c7a"],["Motorbike",2,"#7aa2ff"],
-  ["Hoverboard",2,"#c77dff"],["Rocket",3,"#eeeeee"],["UFO",3,"#8dff6a"],["Magic Carpet",2,"#c04ad9"],["Dragon",4,"#2fbf5a"],
-  ["Taxi",1,"#ffd23f"],["Police Car",2,"#3a6fd8"],["Jeep",1,"#4f8f3a"],["Sports Car",3,"#e8283c"],["Monster Truck",3,"#ff7a1a"],["Hypercar",4,"#19e6ff"]];
+const VEHICLES = [["Skateboard",0,"#ff8a5c",0],["Scooter",0,"#5ff5d0",150],["Bicycle",1,"#ffd45c",300],["Go-kart",1,"#ff5c7a",450],["Motorbike",2,"#7aa2ff",1000],
+  ["Hoverboard",2,"#c77dff",1600],["Rocket",3,"#eeeeee",null],["UFO",3,"#8dff6a",null],["Magic Carpet",2,"#c04ad9",null],["Dragon",4,"#2fbf5a",null],
+  ["Taxi",1,"#ffd23f",600],["Police Car",2,"#3a6fd8",1300],["Jeep",1,"#4f8f3a",800],["Sports Car",3,"#e8283c",2000],["Monster Truck",3,"#ff7a1a",null],["Hypercar",4,"#19e6ff",null],
+  ["Bavaro Sport",5,"#1c69d4",null],["Bugato Veyra",5,"#2a4fb0",null],["Toro Aventus",5,"#b6ff00",null],["Ferro Scuderia",5,"#d8141c",null],["Stern GT",5,"#c9ced6",null],["Royal Phantom",5,"#15151c",null]];
+// indexes 0-15: ten can be bought with coins (price), the rest come from rolls; 16-21 are premium cars
 const SKINS = [["Shadow",0,"#05030d",0],["Crimson Tongue",0,"#8c1230",1],["Cross-eyed Ocean",1,"#0b5d86",2],["Mustache Forest",1,"#1d6b43",4],["Cool Gold",2,"#b8860b",6],
   ["Derpy",2,"#7a4bd0",5],["Cyclops",3,"#d6542a",3],["Zombie",3,"#5a8a4a",7],["Alien",3,"#4fe0a0",8],["King",4,"#ffcc33",9],
-  ["Ninja",5,"#111827",10],["Robot",5,"#6b7a8f",11],["Pirate",5,"#5b3a1e",12],["Clown",5,"#e0457b",13]];   // rarity 5 = premium (never rolled)
+  ["Rockstar Rex",5,"#7a1fa2",10],["Pop Queen Luna",5,"#e0457b",11],["Captain Thunder",5,"#1d4fd8",12],["Wizard Merlo",5,"#5b3ca8",13]];   // rarity 5 = premium (never rolled)
 // key, name, seconds, price, description
 const ABIL = [["shield","Forcefield",5,150,"5s immunity"],["slow","Slow Motion",5,120,"game 2x slower, 5s"],["magnet","Coin Puller",15,150,"pulls coins, 15s"],
   ["boost","Speed Boost",6,100,"run faster, 6s"],["grav","Gravity Switch",15,250,"upside down, dodge all, 15s"],["clone","Shadow Clone",15,250,"a runner collects coins, 15s"],
   ["revive","Revive",0,300,"revives you once"],["dash","Air Dash",0.7,200,"premium: dash forward, immune"]];
+const PREMIUM_ABIL = ["revive", "clone", "dash"];   // paid premium abilities
 const PREMIUM_INFO = "Pay with JazzCash, then enter the code the owner sends you.";
 const CODE_HASHES = [];   // add hashes of the codes you sell: in the browser console run shadowHash("YOURCODE")
 const hashCode = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
@@ -40,7 +43,8 @@ const LEVELS = Array.from({ length:20 }, (_, i) => { const b = BASE_LEVELS[i % 1
 let save = { coins:0, unlocked:1, owned:[0], vehicle:0, skins:[0], skin:0, up:{}, ab:{}, reach:{}, premium:false };
 try { Object.assign(save, JSON.parse(localStorage.getItem("shadowRunnerSave"))); } catch (e) {}
 const store = () => { try { localStorage.setItem("shadowRunnerSave", JSON.stringify(save)); } catch (e) {} };
-const syncPremium = () => { if (save.premium) SKINS.forEach((k, i) => { if (k[1] === 5 && !save.skins.includes(i)) save.skins.push(i); }); };
+const syncPremium = () => { if (save.premium) VEHICLES.forEach((k, i) => { if (k[1] === 5 && !save.owned.includes(i)) save.owned.push(i); });
+  if (save.premium) SKINS.forEach((k, i) => { if (k[1] === 5 && !save.skins.includes(i)) save.skins.push(i); }); };
 syncPremium();
 const upg = (v = save.vehicle) => save.up[v] || (save.up[v] = { armor:0, magnet:0, spring:0 });
 
@@ -48,7 +52,8 @@ let W = 800, H = 450, ground = 360, state = "loading", level = 0, last = 0, time
 let p = { x:110, y:360, vy:0, jumps:0, slide:0, safe:0, armor:0 };
 let things = [], sparks = [], pops = [], speed = 0, distance = 0, coins = 0, gap = 0;
 const goal = () => 4000 + level * 700;
-let fx = {}, reach = 0, shown = [];
+let musicOn = !save.musicOff;
+let fx = {}, reach = 0, shown = [], trayOpen = false, abNote = "";
 
 function resize() {
   const cw = innerWidth, ch = innerHeight, r = Math.min(devicePixelRatio || 1, 2), k = Math.min(cw / 640, ch / 400), old = ground;
@@ -79,28 +84,33 @@ function show(title, body) {
 function menu() {
   state = "menu"; things = [];
   show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("levels","Play",0,'class="main"')}
-    ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("abil","Abilities")}</div>
-    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities: keys 1-7.</p><p><small>Version 11 - cars, premium, abilities in levels</small></p>`);
+    ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}</div>
+    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Use the ABILITY button (or Q) during a run.</p><p><small>Version 18 - background music</small></p>`);
 }
 function levels() {
   show("Levels", `<div class="grid">${LEVELS.map((l, i) => btn("start", `${i + 1}. ${l[0]}<small>${i < save.unlocked ? "Best " + Math.round((save.reach[i] || 0) * 100) + "%" : "Locked"}</small>`, i,
     i < save.unlocked ? "" : "disabled")).join("")}</div><div class="menu">${btn("menu","Back")}</div>`);
 }
 function card(kind, list, i, owned, sel) {
-  const has = owned.includes(i), r = RAR[list[i][1]];
+  const has = owned.includes(i), r = RAR[list[i][1]], price = kind === "vehicle" ? list[i][3] : null;
+  const label = sel === i ? "Selected" : has ? "Select" : typeof price === "number" ? price + " coins" : "Locked";
   return btn(kind, `<canvas width="140" height="90" ${has ? "" : 'style="filter:brightness(0)"'} data-v="${kind === "vehicle" ? i : save.vehicle}" data-s="${kind === "skin" ? i : save.skin}"></canvas>
-    <b>${has ? list[i][0] : "???"}</b>${r[0] === "Premium" ? "<br><small>Premium</small>" : ""}<small>${sel === i ? "Selected" : has ? "Select" : "Locked"}</small>`, i,
-    `class="${sel === i ? "on" : ""}" style="border-color:${r[1]}" ${has ? "" : "disabled"}`);
+    <b>${list[i][0]}</b>${r[0] === "Premium" ? "<br><small>Premium</small>" : ""}<small>${label}</small>`, i,
+    `class="${sel === i ? "on" : ""}" style="border-color:${r[1]}" ${has || (typeof price === "number" && save.coins >= price) ? "" : "disabled"}`);
 }
 function previews() {
   $("panel").querySelectorAll("canvas").forEach(c => rider(c.getContext("2d"), 70, 80, +c.dataset.v, +c.dataset.s));
 }
-const ODDS = `<p><small>Every roll gives a random item. Better ones are harder to get. Duplicates give 400 coins back.</small></p>`;
+const ODDS = `<p><small>Every roll gives a random item you cannot buy directly. Better ones are harder to get. Duplicates give 400 coins back.</small></p>`;
 function shop(note = "") {
-  const u = upg();
-  show("Vehicles", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<div class="menu">${btn("roll","Roll a vehicle - 1000 coins","vehicle",'class="main"')}</div>${ODDS}
-    <div class="grid">${VEHICLES.map((v, i) => card("vehicle", VEHICLES, i, save.owned, save.vehicle)).join("")}</div>
-    <p>Upgrades for your ${VEHICLES[save.vehicle][0]}</p><div class="grid">${UPGRADES.map(([key, label]) => {
+  const u = upg(), pick = f => VEHICLES.map((_, i) => i).filter(f).map(i => card("vehicle", VEHICLES, i, save.owned, save.vehicle)).join("");
+  show("Vehicles", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}
+    <h2>Buy with coins</h2><div class="grid">${pick(i => typeof VEHICLES[i][3] === "number")}</div>
+    <h2>Special vehicles</h2><div class="menu">${btn("roll","Roll a special vehicle - 1000 coins","vehicle",'class="main"')}</div>${ODDS}
+    <div class="grid">${pick(i => VEHICLES[i][3] === null && VEHICLES[i][1] < 5)}</div>
+    <h2>Premium cars</h2><p><small>${PREMIUM_INFO}</small></p><div class="grid">${pick(i => VEHICLES[i][1] === 5)}</div>
+    <div class="menu">${save.premium ? "" : btn("premium","Unlock premium - pay with JazzCash","vehicle") + btn("redeem","I have a premium code","vehicle")}</div>
+    <h2>Upgrades</h2><p>For your ${VEHICLES[save.vehicle][0]}</p><div class="grid">${UPGRADES.map(([key, label]) => {
       const n = u[key], price = 100 * (n + 1);
       return btn("upgrade", `${label}<small>Level ${n}/3 ${n < 3 ? "- " + price + " coins" : "(max)"}</small>`, key, n > 2 || save.coins < price ? "disabled" : "");
     }).join("")}</div><div class="menu">${btn("menu","Back")}</div>`);
@@ -121,7 +131,8 @@ function roll(kind) {
   save.coins -= 1000;
   let r = Math.random() * 100, ri = 0;
   for (; ri < 4 && (r -= RAR[ri][2]) >= 0; ri++);
-  const items = list.map((_, i) => i).filter(i => list[i][1] === ri), pick = items[Math.random() * items.length | 0];
+  const can = list.map((_, i) => i).filter(i => list[i][1] < 5 && (list !== VEHICLES || list[i][3] === null)), same = can.filter(i => list[i][1] === ri);
+  const items = same.length ? same : can, pick = items[Math.random() * items.length | 0];
   const dup = owned.includes(pick); if (dup) save.coins += 400; else owned.push(pick);
   store();
   const vs = i => kind === "vehicle" ? [i, save.skin] : [save.vehicle, i];
@@ -148,24 +159,59 @@ function abil(note = "") {
 function premium(from) {
   if (PREMIUM_URL) window.open(PREMIUM_URL, "_blank");
   const note = PREMIUM_URL ? PREMIUM_INFO : "Payment link is not set up yet. " + PREMIUM_INFO;
-  from === "skin" ? skins(note) : abil(note);
+  from === "vehicle" ? shop(note) : from === "ability" ? premiumAbility(note) : skins(note);
 }
-function redeem() {
+let wantedAbility = "";
+function premiumAbility(note = "", name = wantedAbility) {   // tapping a locked premium ability pauses the run and offers the purchase
+  wantedAbility = name; state = "pause"; trayOpen = false;
+  show("Premium ability", `<p><b>${name}</b> is a premium ability.</p><p>${save.premium ? "Premium is unlocked." : PREMIUM_INFO}</p>${note ? `<p>${note}</p>` : ""}
+    <div class="menu">${save.premium ? "" : btn("premium", "Buy premium - pay with JazzCash", "ability") + btn("redeem", "I have a premium code", "ability")}${btn("resume", "Back to game", 0, 'class="main"')}</div>`);
+}
+function redeem(from) {
+  const back = from === "vehicle" ? shop : from === "ability" ? premiumAbility : skins;
   const code = (window.prompt("Enter your premium code:") || "").trim().toUpperCase();
-  if (!code) return skins();
-  if (!CODE_HASHES.includes(hashCode(code))) return skins("That code is not valid.");
-  save.premium = true; syncPremium(); store(); beep(500, 1600, 0.4); skins("Premium unlocked: new characters and Air Dash.");
+  if (!code) return back();
+  if (!CODE_HASHES.includes(hashCode(code))) return back("That code is not valid.");
+  save.premium = true; syncPremium(); store(); beep(500, 1600, 0.4); back("Premium unlocked: premium characters, premium cars and Air Dash.");
+}
+function icon(c, k) {   // small drawn logos for the ability panel
+  const R = "#ff4d6d", Wh = "#fff", B = "#5ff5d0", Y = "#ffd45c", N = "#0e2a6b";
+  c.clearRect(0, 0, 48, 48); dot(c, 24, 24, 22, N); dot(c, 24, 24, 20, "#1c4bb5");
+  if (k === "main") shape(c, Y, [28, 5], [11, 27], [22, 27], [19, 43], [37, 19], [26, 19]);
+  if (k === "shield") { shape(c, B, [24, 7], [39, 13], [37, 28], [24, 42], [11, 28], [9, 13]); shape(c, N, [24, 14], [32, 17], [31, 27], [24, 34], [17, 27], [16, 17]); }
+  if (k === "slow") { dot(c, 24, 24, 15, Wh); dot(c, 24, 24, 12, N); line(c, Wh, 3, [24, 24], [24, 15]); line(c, Wh, 3, [24, 24], [31, 28]); line(c, Y, 3, [10, 8], [14, 12]); }
+  if (k === "magnet") { line(c, R, 9, [14, 12], [14, 27], [24, 37], [34, 27], [34, 12]); line(c, Wh, 9, [14, 9], [14, 15]); line(c, Wh, 9, [34, 9], [34, 15]); }
+  if (k === "boost") { shape(c, Y, [29, 6], [13, 26], [22, 26], [18, 42], [35, 20], [26, 20]); line(c, "#ff8a3d", 3, [6, 16], [14, 16]); line(c, "#ff8a3d", 3, [4, 28], [12, 28]); }
+  if (k === "grav") { line(c, Wh, 4, [16, 38], [16, 12]); shape(c, Wh, [16, 7], [9, 16], [23, 16]); line(c, Y, 4, [32, 10], [32, 36]); shape(c, Y, [32, 41], [25, 32], [39, 32]); }
+  if (k === "revive") { dot(c, 17, 19, 8, R); dot(c, 31, 19, 8, R); shape(c, R, [9, 23], [39, 23], [24, 40]); line(c, Wh, 4, [24, 17], [24, 31]); line(c, Wh, 4, [17, 24], [31, 24]); }
+  if (k === "clone") { c.globalAlpha = 0.5; dot(c, 17, 13, 5, Wh); line(c, Wh, 5, [17, 18], [17, 30], [11, 40]); line(c, Wh, 5, [17, 30], [23, 40]); c.globalAlpha = 1;
+    dot(c, 31, 13, 5, Wh); line(c, Wh, 5, [31, 18], [31, 30], [25, 40]); line(c, Wh, 5, [31, 30], [37, 40]); }
+  if (k === "dash") { shape(c, Wh, [7, 11], [20, 24], [7, 37], [14, 37], [27, 24], [14, 11]); shape(c, Wh, [22, 11], [35, 24], [22, 37], [29, 37], [42, 24], [29, 11]); }
 }
 function buildAbil() {
-  shown = ABIL.map(a => a[0]).filter(k => k !== "revive" && (k !== "dash" || save.premium));
-  $("abil").innerHTML = shown.map((k, i) => { const a = ABIL.find(x => x[0] === k), n = save.ab[k] || 0;
-    return `<button data-k="${k}" ${n || save.coins >= a[3] ? "" : 'style="opacity:.5"'}>${i + 1}. ${a[1]} ${n ? "x" + n : "(" + a[3] + ")"}</button>`; }).join("");
+  const free = ABIL.filter(a => !PREMIUM_ABIL.includes(a[0])), prem = PREMIUM_ABIL.map(k => ABIL.find(a => a[0] === k));
+  shown = free.concat(prem).map(a => a[0]);   // numbers/keys follow this order: free first, premium below
+  const one = ([k, name, , price]) => {
+    const isPrem = PREMIUM_ABIL.includes(k), locked = isPrem && !save.premium, n = save.ab[k] || 0, i = shown.indexOf(k);
+    const sub = locked ? "BUY PREMIUM" : k === "revive" ? "(PASSIVE) " + (n ? "x" + n : price) : n ? "x" + n : price;
+    return `<button data-k="${k}" class="ab ${isPrem ? "prem" : ""} ${locked ? "locked" : ""}"><canvas width="48" height="48" data-i="${k}"></canvas><span>${i + 1}. ${name}</span><small>${sub}</small></button>`;
+  };
+  $("abil").innerHTML = `<div id="abtray" ${trayOpen ? "" : "hidden"}><p>${abNote || "Game paused. Pick an ability, or press Q / ABILITY to continue."}</p>${free.map(one).join("")}
+    <h3>Premium</h3>${prem.map(one).join("")}</div>
+    <button id="abtn"><span>ABILITY</span><canvas width="48" height="48" data-i="main"></canvas><em>Q</em></button>`;
+  $("abil").querySelectorAll("canvas").forEach(c => icon(c.getContext("2d"), c.dataset.i));
 }
-function useAbility(k) {   // usable in any level; if you own none it is bought from your saved coins
+function note(msg) { abNote = msg; buildAbil(); setTimeout(() => { if (abNote === msg) { abNote = ""; buildAbil(); } }, 2200); }
+function useAbility(k) {   // works in any level: use what you own, or buy one with your saved coins
   if (state !== "run" || !k) return;
   const a = ABIL.find(x => x[0] === k);
-  if (!(save.ab[k] > 0)) { if (save.coins < a[3]) return beep(150, 100, 0.15); save.coins -= a[3]; save.ab[k] = 1; }
-  save.ab[k]--; fx[k] = a[2]; store(); beep(500, 1400, 0.2); burst(p.x, p.y - 30, "#5ff5d0", 14); buildAbil();
+  if (PREMIUM_ABIL.includes(k) && !save.premium) return premiumAbility("", a[1]);
+  if (!(save.ab[k] > 0)) {
+    if (save.coins < a[3]) return note("Not enough saved coins for " + a[1] + " (" + a[3] + ").");
+    save.coins -= a[3]; save.ab[k] = 1;
+  }
+  if (k === "revive") { store(); beep(600, 1200, 0.15); return note("Revive ready. It brings you back automatically when you crash."); }
+  save.ab[k]--; fx[k] = a[2]; store(); beep(500, 1400, 0.2); burst(p.x, p.y - 30, "#5ff5d0", 14); trayOpen = false; buildAbil();
 }
 function face(c, x, y, f) {
   const eye = (ex, ey, r = 4, px = 0) => { dot(c, ex, ey, r, "#fff"); dot(c, ex + px, ey, r / 2, "#111"); };
@@ -181,14 +227,28 @@ function face(c, x, y, f) {
   if (f === 8) { dot(c, x - 2, y - 2, 5, "#111", 8); dot(c, x + 7, y - 2, 5, "#111", 8); line(c, "#fff", 2, [x - 4, y - 8], [x - 2, y - 14]); dot(c, x - 2, y - 15, 2.5, "#8dff6a"); }
   if (f === 9) { eye(x - 3, y - 2, 3); eye(x + 6, y - 2, 3); line(c, "#fff", 2, [x - 4, y + 4], [x + 8, y + 4]);
     shape(c, "#ffd45c", [x - 8, y - 9], [x - 6, y - 17], [x - 2, y - 11], [x + 2, y - 19], [x + 6, y - 11], [x + 10, y - 17], [x + 12, y - 9]); }
-  if (f === 10) { c.fillStyle = "#e0243c"; c.fillRect(x - 9, y - 7, 21, 4); eye(x - 2, y + 1, 3); eye(x + 7, y + 1, 3); line(c, "#e0243c", 3, [x - 9, y - 5], [x - 17, y - 1]); }
-  if (f === 11) { c.fillStyle = "#5ff5d0"; c.fillRect(x - 8, y - 6, 19, 8); dot(c, x + 2, y - 2, 2, "#111"); dot(c, x + 8, y - 2, 2, "#111"); line(c, "#ccc", 2, [x - 3, y + 6], [x + 7, y + 6]); line(c, "#ccc", 2, [x + 2, y - 8], [x + 2, y - 15]); dot(c, x + 2, y - 16, 2.5, "#ff3d66"); }
-  if (f === 12) { eye(x + 7, y - 3, 3.5); dot(c, x - 3, y - 3, 5, "#000"); line(c, "#000", 2, [x - 8, y - 8], [x + 11, y - 1]); line(c, "#fff", 2, [x - 2, y + 6], [x + 7, y + 6]); }
-  if (f === 13) { dot(c, x - 10, y - 6, 5, "#4af"); dot(c, x + 13, y - 6, 5, "#4af"); eye(x - 3, y - 4, 3); eye(x + 7, y - 4, 3); dot(c, x + 2, y + 1, 4, "#f22"); line(c, "#f22", 2.5, [x - 5, y + 5], [x + 2, y + 9], [x + 10, y + 5]); }
+  if (f === 10) { shape(c, "#ffb02e", [x - 12, y - 2], [x - 14, y - 17], [x - 6, y - 10], [x - 2, y - 21], [x + 4, y - 11], [x + 10, y - 19], [x + 12, y - 4]);   // Rockstar Rex: spiky hair, shades, grin
+    c.fillStyle = "#000"; c.fillRect(x - 9, y - 6, 22, 7); line(c, "#6cf", 1.5, [x - 7, y - 5], [x - 3, y - 3]); line(c, "#fff", 2.5, [x - 5, y + 5], [x, y + 8], [x + 8, y + 5]); }
+  if (f === 11) { dot(c, x - 8, y - 13, 6, "#ff7ac8"); shape(c, "#ff7ac8", [x - 11, y - 3], [x - 8, y - 12], [x + 12, y - 8], [x + 12, y - 3]);   // Pop Queen Luna: bun, star eyes, red lips
+    [[x - 2, y - 2], [x + 8, y - 2]].forEach(([sx, sy]) => shape(c, "#fff", [sx, sy - 5], [sx + 1.5, sy - 1.5], [sx + 5, sy], [sx + 1.5, sy + 1.5], [sx, sy + 5], [sx - 1.5, sy + 1.5], [sx - 5, sy], [sx - 1.5, sy - 1.5]));
+    dot(c, x + 3, y + 7, 4, "#ff2d55", 2.5); }
+  if (f === 12) { c.fillStyle = "#e02446"; c.fillRect(x - 10, y - 7, 23, 9); eye(x - 3, y - 2, 3); eye(x + 7, y - 2, 3);   // Captain Thunder: red mask, lightning badge, strong smile
+    shape(c, "#ffd45c", [x + 3, y - 20], [x - 3, y - 11], [x + 1, y - 11], [x - 2, y - 8], [x + 7, y - 14], [x + 3, y - 14]); line(c, "#fff", 2, [x - 3, y + 6], [x + 8, y + 6]); }
+  if (f === 13) { shape(c, "#3b2a8c", [x - 12, y - 6], [x + 2, y - 31], [x + 15, y - 6]); dot(c, x + 2, y - 20, 2.5, "#ffd45c"); line(c, "#ffd45c", 2.5, [x - 13, y - 6], [x + 16, y - 6]);   // Wizard Merlo: star hat, round glasses, long white beard
+    dot(c, x - 2, y - 1, 5, "#fff"); dot(c, x + 8, y - 1, 5, "#fff"); dot(c, x - 2, y - 1, 2, "#111"); dot(c, x + 8, y - 1, 2, "#111");
+    shape(c, "#f2f2f2", [x - 10, y + 3], [x + 14, y + 3], [x + 10, y + 12], [x + 2, y + 26], [x - 7, y + 12]); }
 }
 function car(c, x, y, col, o) {
   const r = o.wr || 9, h = o.h || 24, top = y - r - h;
-  shape(c, col, [x - 40, y - r], [x - 40, y - r - h * .55], [x - 16, y - r - h * .6], [x - 6, top], [x + 18, top], [x + 28, y - r - h * .55], [x + 42, y - r - h * .5], [x + 42, y - r]);
+  if (o.wedge) shape(c, col, [x - 40, y - r], [x - 40, y - r - h * .7], [x - 4, top], [x + 14, top], [x + 46, y - r - 2], [x + 46, y - r]);
+  else shape(c, col, [x - 40, y - r], [x - 40, y - r - h * .55], [x - 16, y - r - h * .6], [x - 6, top], [x + 18, top], [x + 28, y - r - h * .55], [x + 42, y - r - h * .5], [x + 42, y - r]);
+  if (o.two) shape(c, o.two, [x - 40, y - r], [x - 40, y - r - h * .3], [x + 42, y - r - h * .25], [x + 42, y - r]);
+  if (o.stripe) line(c, o.stripe, 3, [x - 38, y - r - h * .35], [x + 40, y - r - h * .35]);
+  if (o.badge) dot(c, x + 6, y - r - h * .45, 3.5, o.badge);
+  if (o.chrome) line(c, "#ddd", 3, [x - 42, y - r - 3], [x + 44, y - r - 3]);
+  if (o.grille === "kidney") { dot(c, x + 37, y - r - 6, 2.5, "#111", 4); dot(c, x + 42, y - r - 6, 2.5, "#111", 4); }
+  if (o.grille === "horseshoe") { dot(c, x + 40, y - r - 6, 4, "#d8d8d8", 5.5); dot(c, x + 40, y - r - 6, 2, "#111", 3.5); }
+  if (o.grille === "ring") { dot(c, x + 40, y - r - 6, 5, "#eee"); dot(c, x + 40, y - r - 6, 3, "#222"); }
   shape(c, "#bfe9ff", [x - 3, top + 3], [x + 16, top + 3], [x + 22, y - r - h * .6], [x - 9, y - r - h * .6]);
   if (o.sign) { c.fillStyle = "#fff"; c.fillRect(x, top - 6, 12, 6); }
   if (o.light) dot(c, x + 6, top - 4, 5, (time * 6 | 0) % 2 ? "#ff3344" : "#3399ff");
@@ -200,14 +260,17 @@ function car(c, x, y, col, o) {
 /* ---------- gameplay ---------- */
 function resume() { state = "run"; $("panel").hidden = true; $("hud").hidden = $("pad").hidden = $("abil").hidden = false; buildAbil(); }
 function start(i) {
-  level = i; things = []; sparks = []; pops = []; distance = coins = 0; gap = 400; speed = 300 + i * 22; fx = {}; reach = 0; $("mark").style.left = Math.round((save.reach[i] || 0) * 100) + "%";
+  level = i; things = []; sparks = []; pops = []; distance = coins = 0; gap = 400; speed = 300 + i * 22; fx = {}; reach = 0; trayOpen = false; abNote = ""; $("mark").style.left = Math.round((save.reach[i] || 0) * 100) + "%";
   p = { x:110, y:ground, vy:0, jumps:0, slide:0, safe:0, armor:upg().armor };
   resume(); beep(440, 660, 0.1);
 }
 function pause() {
   if (state !== "run") return;
-  state = "pause"; save.reach[level] = Math.max(save.reach[level] || 0, reach); store();
-  show("Paused", `<div class="menu">${btn("resume","Resume",0,'class="main"')}${btn("start","Restart",level)}${btn("menu","Main menu")}</div>`);
+  state = "pause"; trayOpen = false; save.reach[level] = Math.max(save.reach[level] || 0, reach); store();
+  pauseScreen();
+}
+function pauseScreen() {
+  show("Paused", `<div class="menu">${btn("resume","Resume",0,'class="main"')}${btn("start","Restart",level)}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}${btn("menu","Main menu")}</div>`);
 }
 const NAMES = { spike:"a spike", tall:"a tall spike", bar:"the hanging box", saw:"a saw", drone:"a drone", rocks:"spiky rocks", mace:"the spiked ball", zap:"the electric beam", laser:"the laser", turret:"a turret" };
 function end(won, cause = "") {
@@ -221,11 +284,11 @@ function end(won, cause = "") {
     ${btn("shop","Vehicle shop")}${btn("menu","Main menu")}</div>`);
 }
 function jump() {
-  if (state !== "run" || p.jumps >= 2) return;
+  if (state !== "run" || trayOpen || p.jumps >= 2) return;
   p.vy = -(690 + upg().spring * 35); p.jumps++; p.slide = 0; beep(280, 620, 0.12); burst(p.x, p.y, "#fff");
 }
 function slide() {
-  if (state !== "run") return;
+  if (state !== "run" || trayOpen) return;
   if (p.y < ground) p.vy = 900;
   p.slide = 0.6; beep(200, 120, 0.1);
 }
@@ -243,7 +306,7 @@ function spawn() {
   gap = speed * (Math.max(0.8, 1.25 - level * 0.03) + Math.random() * 0.4);
 }
 function update(dt) {
-  if (state === "pause" || state === "end") return;
+  if (state === "pause" || state === "end" || trayOpen) return;   // the ability panel pauses the game
   const real = dt; if (fx.slow > 0) dt *= 0.5;
   for (const k in fx) fx[k] = Math.max(0, fx[k] - real);
   time += dt; scroll += (state === "run" ? speed : 60) * dt;
@@ -299,7 +362,7 @@ function wheel(c, x, y, r) {
 // Draws vehicle v with skin s; (x, y) is the point touching the ground.
 function rider(c, x, y, v, s, sliding) {
   const col = v < 0 ? "#fff" : VEHICLES[v][2], ink = SKINS[s][2], wave = Math.sin(time * 14) * 4;
-  const seat = y - (v < 0 ? 28 : [10, 12, 30, 16, 26, 18, 30, 24, 22, 38, 34, 34, 40, 28, 56, 26][v]), head = seat - (sliding ? 16 : 40), lean = sliding ? -12 : 7;
+  const seat = y - (v < 0 ? 28 : [10, 12, 30, 16, 26, 18, 30, 24, 22, 38, 34, 34, 40, 28, 56, 26, 32, 30, 24, 25, 32, 40][v]), head = seat - (sliding ? 16 : 40), lean = sliding ? -12 : 7;
   line(c, "#ff5c7a", 5, [x + lean, head + 11], [x - 25, head + 8 + wave], [x - 45, head + 16 - wave]);
   line(c, ink, 7, [x + 12, seat], [x + 6, seat - 14], [x, seat - 8]);
   line(c, ink, 13, [x, seat - 9], [x + lean, head + 13]);
@@ -316,7 +379,8 @@ function rider(c, x, y, v, s, sliding) {
   if (v === 8) { shape(c, col, [x - 36, y - 18], [x + 36, y - 24], [x + 30, y - 12], [x - 30, y - 8]); for (let i = -3; i < 4; i++) line(c, "#ffd45c", 2, [x + i * 10, y - 10], [x + i * 10 + wave / 4, y - 2]); }
   if (v === 9) { line(c, col, 9, [x - 30, y - 22], [x - 52, y - 12 + wave], [x - 66, y - 28]); dot(c, x, y - 26, 34, col, 16); dot(c, x + 36, y - 36, 14, col, 11); dot(c, x + 40, y - 40, 2.5, "#fff");
     shape(c, "#ffb02e", [x - 8, y - 38], [x + 10, y - 62 - wave * 1.5], [x + 26, y - 38]); dot(c, x + 54, y - 34, 5 + Math.abs(wave), "#ff7a1a"); }
-  if (v >= 10) car(c, x, y, col, [{ sign:1 }, { light:1 }, { wr:11, h:26 }, { h:18, wing:1 }, { wr:17, h:30 }, { h:16, glow:1 }][v - 10]);
+  if (v >= 10) car(c, x, y, col, [{ sign:1 }, { light:1 }, { wr:11, h:26 }, { h:18, wing:1 }, { wr:17, h:30 }, { h:16, glow:1 },
+    { h:22, stripe:"#fff", grille:"kidney" }, { h:20, two:"#0c1230", grille:"horseshoe" }, { h:13, wedge:1 }, { h:14, wing:1, badge:"#ffd400" }, { h:22, grille:"ring" }, { h:30, stripe:"#d8d8d8", chrome:1 }][v - 10]);
   if (v < 0) { const k = Math.sin(scroll / 25) * 16; line(c, ink, 7, [x, y - 28], [x + k, y]); line(c, ink, 7, [x, y - 28], [x - k, y]); }
 }
 function draw() {
@@ -403,31 +467,72 @@ function draw() {
 }
 function frame(now) {
   const dt = Math.min((now - last) / 1000 || 0, 0.033); last = now;
+  if (MUSIC.master) { const t = state === "run" && !trayOpen ? 0.3 : 0.12; if (MUSIC.lvl !== t) { MUSIC.lvl = t; MUSIC.master.gain.setTargetAtTime(t, audio.currentTime, 0.15); } }   // quieter in menus and pauses
   update(dt); draw(); requestAnimationFrame(frame);
 }
 
 /* ---------- input ---------- */
-const actions = { menu, levels, shop:() => shop(), skins:() => skins(), abil:() => abil(), premium:f => premium(f), redeem, roll,
+/* ---------- background music: generated live with Web Audio, so no audio files or licences are needed ---------- */
+const MUSIC = { step:0, next:0, timer:0, master:null, lvl:-1, noise:null };
+const CHORDS = [[110, [440, 523.25, 659.25]], [87.31, [349.23, 440, 523.25]], [130.81, [523.25, 659.25, 783.99]], [98, [392, 493.88, 587.33]]];   // Am F C G
+function note1(freq, t, dur, type, vol) {
+  const o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(MUSIC.master); o.start(t); o.stop(t + dur + 0.02);
+}
+function drum(t, kick) {
+  if (kick) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+    g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16); o.connect(g); g.connect(MUSIC.master); o.start(t); o.stop(t + 0.18);
+  } else {
+    if (!MUSIC.noise) { const n = audio.sampleRate * 0.04 | 0, b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); MUSIC.noise = b; }
+    const sr = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    sr.buffer = MUSIC.noise; f.type = "highpass"; f.frequency.value = 7000; g.gain.value = 0.25; sr.connect(f); f.connect(g); g.connect(MUSIC.master); sr.start(t);
+  }
+}
+function schedule() {   // queue notes a little ahead of time so the beat stays steady
+  while (MUSIC.next < audio.currentTime + 0.3) {
+    const st = MUSIC.step % 64, k = st & 15, [root, tones] = CHORDS[st >> 4], t = MUSIC.next, high = MUSIC.step % 128 >= 64 ? 2 : 1;
+    if (k % 2 === 0) note1(k % 4 === 2 ? root * 2 : root, t, 0.2, "triangle", 0.25);
+    note1(tones[[0, 1, 2, 1][k % 4]] * high, t, 0.1, "square", 0.045);
+    if (k % 4 === 0) drum(t, true); else if (k % 4 === 2) drum(t, false);
+    MUSIC.next += 0.115; MUSIC.step++;
+  }
+}
+function startMusic() {   // browsers only allow sound after a tap or key press, so this runs on the first one
+  if (!musicOn || MUSIC.timer) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+    if (!MUSIC.master) { MUSIC.master = audio.createGain(); MUSIC.master.gain.value = 0.3; MUSIC.master.connect(audio.destination); }
+    MUSIC.next = audio.currentTime + 0.1; MUSIC.timer = setInterval(schedule, 100);
+  } catch (e) {}
+}
+function stopMusic() { clearInterval(MUSIC.timer); MUSIC.timer = 0; }
+const actions = {   music:() => { musicOn = !musicOn; save.musicOff = !musicOn; store(); musicOn ? startMusic() : stopMusic(); state === "pause" ? pauseScreen() : menu(); },
+  menu, levels, shop:() => shop(), skins:() => skins(), abil:() => abil(), premium:f => premium(f), redeem:f => redeem(f), roll,
   buyab:k => { const a = ABIL.find(x => x[0] === k); if (save.coins >= a[3] && (k !== "dash" || save.premium)) { save.coins -= a[3]; save.ab[k] = (save.ab[k] || 0) + 1; store(); beep(600, 1200, 0.15); } abil(); },
   resume, start:i => start(+i),
-  vehicle:i => { if (save.owned.includes(+i)) { save.vehicle = +i; store(); } shop(); },
+  vehicle:i => { i = +i; const pr = VEHICLES[i][3]; if (!save.owned.includes(i) && typeof pr === "number" && save.coins >= pr) { save.coins -= pr; save.owned.push(i); beep(600, 1200, 0.2); }
+    if (save.owned.includes(i)) { save.vehicle = i; store(); } shop(); },
   skin:i => { if (save.skins.includes(+i)) { save.skin = +i; store(); } skins(); },
   upgrade:key => { const u = upg(), price = 100 * (u[key] + 1); if (u[key] < 3 && save.coins >= price) { save.coins -= price; u[key]++; store(); beep(600, 1200, .2); } shop(); } };
 $("panel").addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) actions[b.dataset.a](b.dataset.i); });
 $("pause").addEventListener("click", pause);
 $("jump").addEventListener("pointerdown", jump);
-$("abil").addEventListener("pointerdown", e => { const b = e.target.closest("[data-k]"); if (b) useAbility(b.dataset.k); });
+$("abil").addEventListener("pointerdown", e => { const b = e.target.closest("[data-k], #abtn"); if (!b) return; if (b.id === "abtn") { trayOpen = !trayOpen; buildAbil(); } else useAbility(b.dataset.k); });
 $("slide").addEventListener("pointerdown", slide);
 canvas.addEventListener("pointerdown", e => { touchY = e.clientY; });
 canvas.addEventListener("pointerup", e => e.clientY - touchY > 40 ? slide() : jump());
 addEventListener("keydown", e => {
   if (e.code === "Escape" || e.code === "KeyP") return state === "pause" ? resume() : pause();
-  if (state === "run" && /^Digit[1-7]$/.test(e.code)) return useAbility(shown[+e.code[5] - 1]);
+  if (state === "run" && e.code === "KeyQ") { trayOpen = !trayOpen; return buildAbil(); }
+  if (state === "run" && /^Digit[1-8]$/.test(e.code)) return useAbility(shown[+e.code[5] - 1]);
   if (state !== "run" || !["Space", "ArrowUp", "ArrowDown", "KeyW", "KeyS"].includes(e.code)) return;
   e.preventDefault();
   if (!e.repeat) e.code === "ArrowDown" || e.code === "KeyS" ? slide() : jump();
 });
 addEventListener("resize", resize);
-document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+["pointerdown", "keydown"].forEach(ev => addEventListener(ev, startMusic));
 resize(); p.y = ground; requestAnimationFrame(frame); setTimeout(menu, 1100);
 })();

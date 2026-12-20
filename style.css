@@ -46,3 +46,20 @@ nav button { width:110px; height:64px; border-radius:18px; border:2px solid var(
 .grid small { color:#ffd45c; font-size:.78rem; }
 h2 { margin-top:18px; color:#ffd700; }
 .grid button[style*="border-color"] { border-width:3px; }
+
+/* ability panel */
+nav { pointer-events:none; } nav button { pointer-events:auto; }
+#abil { z-index:5; left:50%; right:auto; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom)); flex-direction:column; align-items:center; flex-wrap:nowrap; gap:8px; padding:0; }
+#abil #abtn { position:relative; width:118px; padding:5px 8px 7px; background:linear-gradient(160deg,#5aa0ff,#2457c9); border:3px solid #123a8f; border-radius:10px; transform:skewX(-6deg); color:#fff; font-weight:900; letter-spacing:1px; font-size:.95rem;
+  text-shadow:-1px -1px 0 #0a1f55,1px -1px 0 #0a1f55,-1px 1px 0 #0a1f55,1px 1px 0 #0a1f55; }
+#abil #abtn canvas { display:block; margin:2px auto 0; width:44px; height:44px; }
+#abil #abtn em { position:absolute; top:-9px; right:-9px; width:26px; height:26px; display:grid; place-items:center; background:#0e2a6b; border:2px solid #fff; border-radius:8px; font-style:normal; font-size:.85rem; }
+#abtray { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; width:min(94vw,560px); background:#0b1b4af0; border:2px solid #2d6bff; border-radius:12px; padding:8px; }
+#abtray p { flex-basis:100%; text-align:center; color:#ffd45c; font-size:.85rem; }
+#abil .ab { width:76px; padding:4px 2px 5px; background:linear-gradient(160deg,#4f93ff,#2457c9); border:2px solid #123a8f; border-radius:10px; color:#fff; font-size:.66rem; text-shadow:0 1px 2px #000; }
+#abil .ab canvas { display:block; margin:0 auto 2px; width:40px; height:40px; }
+#abil .ab small { display:block; color:#ffe28a; font-size:.62rem; }
+#abil .ab.prem { border-color:#ffd700; }
+#abil .ab.locked { opacity:.55; filter:grayscale(.4); }
+#abtray { max-height:60vh; overflow-y:auto; }
+#abtray h3 { flex-basis:100%; text-align:center; color:#ffd700; font-size:1rem; margin-top:4px; border-top:1px solid #2d6bff; padding-top:6px; }
