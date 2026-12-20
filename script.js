@@ -536,6 +536,3 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) pause
 ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, startMusic));
 resize(); p.y = ground; requestAnimationFrame(frame); setTimeout(menu, 1100);
 })();
-const CODE_HASHES = [
-    hashCode("SHADOW2026")
-];
