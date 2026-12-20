@@ -68,3 +68,30 @@ nav { pointer-events:none; } nav button { pointer-events:auto; }
 .grid canvas[data-i] { width:48px; height:48px; margin:0 auto; }
 #abil { flex-direction:row; align-items:flex-end; gap:10px; }
 #abil #abmenu { padding:10px 12px; background:linear-gradient(160deg,#5aa0ff,#2457c9); border:3px solid #123a8f; border-radius:10px; color:#fff; font-weight:900; font-size:.8rem; }
+
+/* bottom-left ability section */
+nav { justify-content:flex-end; gap:10px; }
+#abil { left:12px; right:auto; transform:none; bottom:calc(12px + env(safe-area-inset-bottom)); flex-direction:column; align-items:flex-start; gap:6px; }
+#abrow { display:flex; gap:8px; align-items:flex-end; }
+#abcoins { display:flex; align-items:center; gap:6px; padding:3px 10px; background:#120b2ecc; border:2px solid #ffd45c; border-radius:14px; font-weight:900; color:#ffd45c; transform-origin:left center; }
+#abcoins .cn { width:16px; height:16px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff3a0,#ffc400 60%,#b8860b); border:2px solid #b8860b; display:inline-block; }
+#abil #abtn { width:96px; transform:none; } #abil #abtn em { display:none; }
+#abil #abmenu { display:flex; flex-direction:column; align-items:center; width:84px; padding:5px 4px; transform:none; font-size:.72rem; }
+#abil #abmenu canvas, #abil #abtn canvas { width:38px; height:38px; }
+.atile { background:linear-gradient(160deg,#8f9bff,#6a77e8) !important; border:3px solid #3a44a8 !important; }
+.atile:disabled { background:linear-gradient(160deg,#3b3f78,#2a2d5a) !important; }
+.atile canvas[data-i] { width:64px !important; height:64px !important; }
+.atile .an { display:block; font-size:.82rem; text-shadow:-1px -1px 0 #0a0a3a,1px -1px 0 #0a0a3a,-1px 1px 0 #0a0a3a,1px 1px 0 #0a0a3a; }
+.atile.on { border-color:#5ff5d0 !important; }
+h2.sec { text-align:center; color:#fff; letter-spacing:2px; text-shadow:0 2px 4px #000; }
+
+/* layout: coins + ability block at left-middle, Slide bottom-left, Jump bottom-right */
+nav { justify-content:space-between; }
+#abil { top:56%; bottom:auto; transform:translateY(-50%); }
+.atile.lock canvas { opacity:.85; }
+.atile.lock { border-color:#ffd700 !important; }
+canvas.big { width:80px; height:80px; margin:0 auto; display:block; }
+ol.steps { text-align:left; margin:10px 0 16px 22px; line-height:1.6; font-size:.9rem; }
+#abil #abtn.active { box-shadow:0 0 14px 4px #5ff5d0; border-color:#5ff5d0; animation:abpulse .7s infinite alternate; }
+@keyframes abpulse { from { transform:scale(1); } to { transform:scale(1.06); } }
+.grid canvas { max-width:100%; }

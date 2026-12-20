@@ -16,14 +16,15 @@ const SKINS = [["Shadow",0,"#05030d",0],["Crimson Tongue",0,"#8c1230",1],["Cross
   ["Stern Steve",0,"#2b2f3a",20],["Angry Andy",1,"#8c1c1c",21],["Calm Monk",2,"#b8742a",22],["Cold Eyes",3,"#2c4a6b",23],["Determined Dave",3,"#1f6b4a",24],["Grim Gus",4,"#3a1f4a",25],
   ["Rockstar Rex",5,"#7a1fa2",10],["Pop Queen Luna",5,"#e0457b",11],["Captain Thunder",5,"#1d4fd8",12],["Wizard Merlo",5,"#5b3ca8",13]];   // rarity 5 = premium (never rolled)
 // key, name, seconds, price, description
-const ABIL = [["shield","Forcefield",5,150,"5s immunity"],["slow","Slow Motion",5,120,"game 2x slower, 5s"],["magnet","Coin Puller",15,150,"pulls coins, 15s"],
-  ["boost","Speed Boost",6,100,"run faster, 6s"],["grav","Gravity Switch",15,250,"upside down, dodge all, 15s"],["clone","Shadow Clone",15,250,"a runner collects coins, 15s"],
+const ABIL = [["shield","Forcefield",8,150,"8s immunity"],["slow","Slow Motion",8,120,"game 2x slower, 8s"],["magnet","Coin Puller",8,150,"pulls coins, 8s"],
+  ["boost","Speed Boost",8,100,"run faster, 8s"],["grav","Gravity Switch",8,250,"upside down, dodge all, 8s"],["clone","Shadow Clone",15,250,"a runner collects coins, 15s"],
   ["revive","Revive",0,300,"revives you once"],["dash","Air Dash",0.7,200,"premium: dash forward, immune"]];
 const PREMIUM_ABIL = ["revive", "clone", "dash"];   // paid premium abilities
 const PREMIUM_INFO = "Pay with JazzCash, then enter the code the owner sends you.";
+// Vehicle codes unlock ONE vehicle: the code must start with that vehicle's key, e.g. TAXI-8F3K or BAVARO-SPORT-9XQ2 (test codes: TAXI-TEST, BAVARO-SPORT-TEST).
 // Separate premium codes for each kind. Test codes: SHADOW-CARS, SHADOW-HEROES, SHADOW-POWERS (delete them before you publish).
 // To make your own: in the browser console run shadowHash("YOURCODE") and paste the number into the right list.
-const CODE_HASHES = { vehicle:[4393131858528678], skin:[7944862090601713], ability:[4257020437404323] };
+const CODE_HASHES = { vehicle:[2579690701887735, 7407135547326282], skin:[7944862090601713], ability:[4257020437404323] };
 const hashCode = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); };
 window.shadowHash = hashCode;
@@ -51,10 +52,11 @@ const store = () => { try { localStorage.setItem("shadowRunnerSave", JSON.string
 const unlocked = cat => !!(save.prem && save.prem[cat]);
 const syncPremium = () => {   // gives premium items only for sections that were unlocked with their own code
   save.premium = false;       // older builds unlocked everything with one code: that is cancelled
-  [["vehicle", VEHICLES, "owned"], ["skin", SKINS, "skins"]].forEach(([cat, list, key]) => {
+  [["skin", SKINS, "skins"]].forEach(([cat, list, key]) => {
     if (unlocked(cat)) list.forEach((k, n) => { if (k[1] === 5 && !save[key].includes(n)) save[key].push(n); });
     else { save[key] = save[key].filter(n => list[n][1] < 5); if (!save[key].includes(save[cat])) save[cat] = 0; }
   });
+  ABIL.forEach((a, n) => { if (!PREMIUM_ABIL.includes(a[0]) && !save.abOwned.includes(n)) save.abOwned.push(n); });   // the 5 free abilities are always yours
   const pa = PREMIUM_ABIL.map(k => ABIL.findIndex(a => a[0] === k));
   if (unlocked("ability")) pa.forEach(n => { if (!save.abOwned.includes(n)) save.abOwned.push(n); });
   else { save.abOwned = save.abOwned.filter(n => !pa.includes(n)); if (PREMIUM_ABIL.includes(save.abEquip)) save.abEquip = ""; }
@@ -100,7 +102,7 @@ function menu() {
   state = "menu"; things = [];
   show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("levels","Play",0,'class="main"')}
     ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}${btn("resetAsk","Reset progress")}</div>
-    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 23 - abilities inside the game</small></p>`);
+    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 30 - coins for common, 500 roll for special, JazzCash for premium</small></p>`);
 }
 function resetAsk() {
   show("Reset progress?", `<p>This deletes your coins, levels, vehicles, characters, upgrades, abilities and premium unlocks. It cannot be undone.</p>
@@ -117,10 +119,12 @@ function levels() {
     i < save.unlocked ? "" : "disabled")).join("")}</div><div class="menu">${btn("menu","Back")}</div>`);
 }
 function card(kind, list, i, owned, sel) {
-  const has = owned.includes(i), r = RAR[list[i][1]];
+  const has = owned.includes(i), r = RAR[list[i][1]], price = kind === "vehicle" ? list[i][3] : null, prem = kind === "vehicle" && list[i][1] === 5;
+  const buyable = !has && typeof price === "number", poor = buyable && save.coins < price;
+  const label = sel === i ? "Selected" : has ? "Select" : buyable ? price + " coins" : prem ? "Unlock - JazzCash" : "Locked";
   return btn(kind, `<canvas width="140" height="90" ${has ? "" : 'style="filter:brightness(0)"'} data-v="${kind === "vehicle" ? i : save.vehicle}" data-s="${kind === "skin" ? i : save.skin}"></canvas>
-    <b>${list[i][0]}</b>${r[0] === "Premium" ? "<br><small>Premium</small>" : ""}<small>${sel === i ? "Selected" : has ? "Select" : "Locked"}</small>`, i,
-    `class="${sel === i ? "on" : ""}" style="border-color:${r[1]}" ${has ? "" : "disabled"}`);
+    <b>${list[i][0]}</b>${r[0] === "Premium" ? "<br><small>Premium</small>" : ""}<small>${label}</small>`, i,
+    `class="${sel === i ? "on" : ""}" style="border-color:${r[1]}" ${has || prem || (buyable && !poor) ? "" : "disabled"}`);   // common: buy with coins, special: roll, premium: JazzCash
 }
 function previews() {
   $("panel").querySelectorAll("canvas").forEach(c => c.dataset.i ? icon(c.getContext("2d"), c.dataset.i) : rider(c.getContext("2d"), 70, 80, +c.dataset.v, +c.dataset.s));
@@ -128,18 +132,30 @@ function previews() {
 const ODDS = `<p><small>Every roll gives a random item. Better ones are harder to get. Duplicates give 40% of the cost back.</small></p>`;
 function shop(note = "") {
   const u = upg(), pick = f => VEHICLES.map((_, i) => i).filter(f).map(i => card("vehicle", VEHICLES, i, save.owned, save.vehicle)).join("");
-  show("Vehicles", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}
-    <h2>Common vehicles</h2><div class="menu">${btn("roll","Roll a common vehicle - 300 coins","common",'class="main"')}</div>
-    <div class="grid">${pick(i => typeof VEHICLES[i][3] === "number")}</div>
-    <h2>Special vehicles</h2><div class="menu">${btn("roll","Roll a special vehicle - 1000 coins","vehicle",'class="main"')}</div>${ODDS}
+  show("Vehicles", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<p><small>Common: buy with coins. Special: roll for 500 coins. Premium cars: unlock forever with JazzCash.</small></p>
+    <h2>Common vehicles</h2><div class="grid">${pick(i => typeof VEHICLES[i][3] === "number")}</div>
+    <h2>Special vehicles</h2><div class="menu">${btn("roll","Roll a special vehicle - 500 coins","vehicle",'class="main"')}</div>${ODDS}
     <div class="grid">${pick(i => VEHICLES[i][3] === null && VEHICLES[i][1] < 5)}</div>
-    <h2>Premium cars</h2><p><small>${PREMIUM_INFO}</small></p><div class="grid">${pick(i => VEHICLES[i][1] === 5)}</div>
-    <div class="menu">${unlocked("vehicle") ? "" : btn("premium","Unlock premium cars - pay with JazzCash","vehicle") + btn("redeem","I have a premium cars code","vehicle")}</div>
+    <h2>Premium cars</h2><div class="grid">${pick(i => VEHICLES[i][1] === 5)}</div>
     <h2>Upgrades</h2><p>For your ${VEHICLES[save.vehicle][0]}</p><div class="grid">${UPGRADES.map(([key, label]) => {
       const n = u[key], price = 100 * (n + 1);
       return btn("upgrade", `${label}<small>Level ${n}/3 ${n < 3 ? "- " + price + " coins" : "(max)"}</small>`, key, n > 2 || save.coins < price ? "disabled" : "");
     }).join("")}</div><div class="menu">${btn("menu","Back")}</div>`);
   previews();
+}
+const vkey = i => VEHICLES[i][0].toUpperCase().replace(/[^A-Z0-9]+/g, "-");
+function premiumVehicle(i, note = "") {   // tapping a locked vehicle: JazzCash steps, then a code unlocks that vehicle forever
+  show(VEHICLES[i][0], `<canvas width="140" height="90" data-v="${i}" data-s="${save.skin}"></canvas><p>Unlock <b>${VEHICLES[i][0]}</b> forever: pay once and it is yours.</p>${note ? `<p>${note}</p>` : ""}
+    <ol class="steps"><li>Tap "Pay with JazzCash" and send the payment.</li><li>The owner sends you a code that starts with <b>${vkey(i)}-</b></li><li>Tap "Enter code" and type it in.</li></ol>
+    <div class="menu">${btn("payv","Pay with JazzCash",i,'class="main"')}${btn("redeemv","Enter code",i)}${btn("shop","Back")}</div>`);
+  previews();
+}
+function redeemVehicle(i) {
+  const code = (window.prompt("Enter your code for " + VEHICLES[i][0] + ":") || "").trim().toUpperCase();
+  if (!code) return premiumVehicle(i);
+  if (!code.startsWith(vkey(i) + "-") || !CODE_HASHES.vehicle.includes(hashCode(code))) return premiumVehicle(i, "That code is not valid for this vehicle.");
+  if (!save.owned.includes(i)) save.owned.push(i);
+  save.vehicle = i; store(); beep(500, 1600, 0.4); shop(VEHICLES[i][0] + " unlocked forever!");
 }
 function skins(note = "") {
   const idx = r => SKINS.map((_, i) => i).filter(i => (SKINS[i][1] === 5) === r);
@@ -150,7 +166,12 @@ function skins(note = "") {
     <div class="menu">${unlocked("skin") ? "" : btn("premium","Unlock premium characters - pay with JazzCash","skin") + btn("redeem","I have a premium characters code","skin")}${btn("menu","Back")}</div>`);
   previews();
 }
-const ROLL_COST = { vehicle:1000, common:300, skin:1000, ability:1000 };
+const ACOL = { shield:"#5ff5d0", slow:"#9ad7ff", magnet:"#ff8a9a", boost:"#ffd45c", grav:"#ffffff", revive:"#ff6b9a", clone:"#cfd8ff", dash:"#ffffff" };
+let lastTot = -1, pulseUntil = 0, lastAb = -1;
+const abLabel = () => { const k = save.abEquip, t = fx[k] > 0 ? Math.ceil(fx[k]) : 0;   // button text: seconds left while active
+  return t ? t + "s left" : k === "revive" ? (abUsed ? "USED" : "(PASSIVE)") : abUsed ? "USED" : PREMIUM_ABIL.includes(k) ? "Tap or Q" : "Tap - " + ABILITY_PRICE; };
+const ABILITY_PRICE = 100;   // simple abilities cost this many coins every time you use one; premium ones are permanent
+const ROLL_COST = { vehicle:500, common:300, skin:1000, ability:1000 };
 function roll(kind) {
   const cost = ROLL_COST[kind], back = { vehicle:shop, common:shop, skin:skins, ability:abilities }[kind];
   if (save.coins < cost) return back("Not enough coins. This roll costs " + cost + ".");
@@ -178,13 +199,22 @@ function roll(kind) {
   }
 }
 function abilities(note = "") {
-  const card = k => { const i = ABIL.findIndex(a => a[0] === k), a = ABIL[i], has = save.abOwned.includes(i), eq = save.abEquip === k;
-    return btn("equip", `<canvas width="48" height="48" data-i="${k}" ${has ? "" : 'style="filter:brightness(0)"'}></canvas><b>${a[1]}</b><small>${eq ? "Equipped" : has ? "Equip" : "Locked"}</small><small>${a[4]}</small>`, k, `class="${eq ? "on" : ""}" ${has ? "" : "disabled"}`); };
-  show("Abilities", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<p><small>Equip one ability. It shows up as a button in every run and works once per run. To change it, come back here.</small></p>
-    <div class="menu">${btn("roll","Roll an ability - 1000 coins","ability",'class="main"')}</div>${ODDS}
-    <div class="grid">${ABIL.filter(a => !PREMIUM_ABIL.includes(a[0])).map(a => card(a[0])).join("")}</div>
-    <h2>Premium abilities</h2><p><small>${PREMIUM_INFO}</small></p><div class="grid">${PREMIUM_ABIL.map(card).join("")}</div>
-    <div class="menu">${unlocked("ability") ? "" : btn("premium","Unlock premium abilities - pay with JazzCash","ability") + btn("redeem","I have a premium abilities code","ability")}${btn("resume","Back to game",0,'class="main"')}</div>`);
+  const idx = k => ABIL.findIndex(a => a[0] === k);
+  const tile = k => { const a = ABIL[idx(k)], prem = PREMIUM_ABIL.includes(k), lock = prem && !unlocked("ability"), eq = save.abEquip === k;
+    return btn("equip", `<canvas width="48" height="48" data-i="${k}"></canvas><b class="an" style="color:${ACOL[k]}">${a[1]}</b><small>${eq ? "EQUIPPED" : lock ? "PREMIUM - tap to unlock" : prem ? "Permanent - tap to equip" : ABILITY_PRICE + " coins per use"}</small><small>${a[4]}</small>`, k,
+      `class="atile own ${eq ? "on" : ""} ${lock ? "lock" : ""}"`); };
+  const free = ABIL.map(a => a[0]).filter(k => !PREMIUM_ABIL.includes(k));
+  show("Abilities", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<p><small>Tap an ability to equip it. It works once per run. Simple abilities cost ${ABILITY_PRICE} coins each time. Premium abilities are permanent.</small></p>
+    <h2 class="sec">Simple abilities</h2><div class="grid">${free.map(tile).join("")}</div>
+    <h2 class="sec">Premium abilities</h2><div class="grid">${PREMIUM_ABIL.map(tile).join("")}</div>
+    <div class="menu">${btn("resume","Back to game",0,'class="main"')}</div>`);
+  previews();
+}
+function premiumAbility(k, note = "") {   // tapping a locked premium ability shows the JazzCash steps
+  const a = ABIL.find(x => x[0] === k);
+  show(a[1], `<canvas width="48" height="48" data-i="${k}" class="big"></canvas><p><b>${a[4]}</b><br>Premium abilities are permanent: pay once and keep them.</p>${note ? `<p>${note}</p>` : ""}
+    <ol class="steps"><li>Tap "Pay with JazzCash" and send the payment.</li><li>The owner sends you a premium code.</li><li>Tap "Enter code" and type it in.</li></ol>
+    <div class="menu">${btn("pay","Pay with JazzCash",k,'class="main"')}${btn("redeem","Enter code","ability")}${btn("abilities","Back")}</div>`);
   previews();
 }
 function openAbilities() {   // abilities are managed inside a run: the game pauses while you roll or equip
@@ -219,15 +249,21 @@ function icon(c, k) {   // small drawn logos for the ability panel
     dot(c, 31, 13, 5, Wh); line(c, Wh, 5, [31, 18], [31, 30], [25, 40]); line(c, Wh, 5, [31, 30], [37, 40]); }
   if (k === "dash") { shape(c, Wh, [7, 11], [20, 24], [7, 37], [14, 37], [27, 24], [14, 11]); shape(c, Wh, [22, 11], [35, 24], [22, 37], [29, 37], [42, 24], [29, 11]); }
 }
-function buildAbil() {   // your equipped ability (if any) plus the Abilities button for rolling and equipping
-  const a = ABIL.find(x => x[0] === save.abEquip), passive = a && a[0] === "revive";
-  $("abil").innerHTML = (a ? `<button id="abtn" ${passive || abUsed ? "disabled" : ""}><span>${a[1]}</span><canvas width="48" height="48" data-i="${a[0]}"></canvas><small>${passive ? (abUsed ? "USED" : "(PASSIVE)") : abUsed ? "USED" : "Tap or press Q"}</small></button>` : "")
-    + `<button id="abmenu">Abilities</button>`;
+function buildAbil() {   // bottom-left: coin counter, then your equipped ability and the Abilities button, both with logos
+  const a = ABIL.find(x => x[0] === save.abEquip), passive = a && a[0] === "revive"; lastTot = -1; lastAb = -1;
+  const sub = !a ? "" : passive ? (abUsed ? "USED" : "(PASSIVE)") : abUsed ? "USED" : PREMIUM_ABIL.includes(a[0]) ? "Tap or Q" : "Tap - " + ABILITY_PRICE;
+  $("abil").innerHTML = `<div id="abcoins"><i class="cn"></i><b id="abnum">${save.coins + coins}</b></div><div id="abrow">`
+    + (a ? `<button id="abtn" ${passive || abUsed ? "disabled" : ""}><span>${a[1]}</span><canvas width="48" height="48" data-i="${a[0]}"></canvas><small>${sub}</small></button>` : "")
+    + `<button id="abmenu"><canvas width="48" height="48" data-i="main"></canvas><span>Abilities</span></button></div>`;
   $("abil").querySelectorAll("canvas").forEach(c => icon(c.getContext("2d"), c.dataset.i));
 }
 function useAbility() {
   const a = ABIL.find(x => x[0] === save.abEquip);
   if (state !== "run" || !a || a[0] === "revive" || abUsed) return;
+  if (!PREMIUM_ABIL.includes(a[0])) {   // simple abilities are paid with coins each time
+    if (save.coins + coins < ABILITY_PRICE) { pops.push({ x:p.x + 60, y:p.y - 90, life:1.2, txt:"Need " + ABILITY_PRICE + " coins" }); return beep(150, 100, 0.15); }
+    const bank = Math.min(save.coins, ABILITY_PRICE); save.coins -= bank; coins -= ABILITY_PRICE - bank; store();
+  }
   abUsed = true; fx[a[0]] = a[2]; beep(500, 1400, 0.2); burst(p.x, p.y - 30, "#5ff5d0", 14); buildAbil();
 }
 function face(c, x, y, f) {
@@ -363,7 +399,7 @@ function update(dt) {
     if (t.type === "coin") {
       const dx = p.x - t.x, dy = p.y - 35 - t.y, d = Math.hypot(dx, dy);
       if (d < pull) { t.x += dx * dt * 12; t.y += dy * dt * 12; }
-      if ((Math.abs(dx) < 34 && t.y > top - 10 && t.y < p.y + 10) || (fx.clone > 0 && Math.abs(dx + 70) < 28)) { coins += t.v || 1; beep(t.v ? 1200 : 900, 1700, 0.08); burst(t.x, t.y, "#ffd45c", t.v ? 16 : 8); if (t.v) pops.push({ x:t.x, y:t.y, life:0.9 }); return false; }
+      if ((Math.abs(dx) < 34 && t.y > top - 10 && t.y < p.y + 10) || (fx.clone > 0 && Math.abs(dx + 70) < 28)) { coins += t.v || 1; beep(t.v ? 1200 : 900, 1700, 0.08); burst(t.x, t.y, "#ffd45c", t.v ? 16 : 8); pops.push({ x:t.x, y:t.y, life:0.9, v:t.v || 1 }); pulseUntil = time + 0.25; return false; }
     } else if (t.type !== "train" && !nearTrain && !(fx.shield > 0 || fx.grav > 0 || fx.dash > 0) && p.safe <= 0 && p.x + 18 > t.x + 6 && p.x - 18 < t.x + t.w - 6 && p.y > t.y + 8 && top < t.y + t.h - 4) hit = t.type;
     return t.x + t.w > -30;
   });
@@ -495,7 +531,16 @@ function draw() {
   if (fx.shield > 0) { ctx.globalAlpha = 0.35; dot(ctx, p.x, p.y - 35, 52, "#5ff5d0"); ctx.globalAlpha = 1; }
   if (fx.slow > 0) { ctx.fillStyle = "#4a3cff26"; ctx.fillRect(0, 0, W, H); }
   sparks.forEach(s => dot(ctx, s.x, s.y, s.life * 7, s.color));
-  pops.forEach(q => { ctx.globalAlpha = Math.min(1, q.life * 2); ctx.fillStyle = "#ffd45c"; ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center"; ctx.fillText("+2", q.x, q.y); ctx.globalAlpha = 1; });
+  pops.forEach(q => { ctx.globalAlpha = Math.min(1, q.life * 2); if (q.txt) { ctx.fillStyle = "#ff8a9a"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.fillText(q.txt, q.x, q.y); ctx.globalAlpha = 1; return; } const sq = Math.abs(Math.cos(q.life * 14));   // spinning coin + amount, rising from where the coin was
+    dot(ctx, q.x - 14, q.y - 6, 3 + 8 * sq, "#b8860b", 10); dot(ctx, q.x - 14, q.y - 7, 2 + 7 * sq, "#ffd45c", 9);
+    ctx.fillStyle = "#ffd45c"; ctx.font = "bold " + (q.v > 1 ? 26 : 20) + "px sans-serif"; ctx.textAlign = "center"; ctx.fillText("+" + q.v, q.x + 8, q.y); ctx.globalAlpha = 1; });
+  if (fx.magnet > 0) { ctx.globalAlpha = 0.1; dot(ctx, p.x, p.y - 35, 260, "#ff8a9a"); ctx.globalAlpha = 1; }   // Coin Puller range
+  if (fx.boost > 0) for (let i = 0; i < 6; i++) line(ctx, "#ffd45c99", 3, [p.x - 30 - i * 14, p.y - 70 + i * 12], [p.x - 90 - i * 14, p.y - 70 + i * 12]);
+  const abb = $("abtn");   // active ability: glow + countdown on its button
+  if (abb && abb.classList && save.abEquip) { const t = fx[save.abEquip] > 0 ? Math.ceil(fx[save.abEquip]) : 0;
+    if (t !== lastAb) { lastAb = t; abb.classList.toggle("active", t > 0); const sm = abb.querySelector("small"); if (sm) sm.textContent = abLabel(); } }
+  if (state === "run" || state === "pause") { const tot = save.coins + coins, el = $("abnum");   // live coin counter with a little pulse
+    if (el && tot !== lastTot) { lastTot = tot; el.textContent = tot; } const k = Math.max(0, pulseUntil - time) / 0.25, box = $("abcoins"); if (box) box.style.transform = "scale(" + (1 + 0.35 * k) + ")"; }
   if (state === "run") {
     $("stats").textContent = `Level ${level + 1} | Score ${Math.floor(distance / 20) + coins * 25} | Coins ${coins} (bank ${save.coins}) | Armor ${p.armor} | Double jump ${p.djCd > 0 ? Math.ceil(p.djCd) + "s" : "ready"}` + ABIL.filter(a => fx[a[0]] > 0).map(a => " | " + a[1] + " " + Math.ceil(fx[a[0]])).join("");
     $("bar").style.width = Math.min(100, distance / goal() * 100) + "%";
@@ -545,9 +590,19 @@ function startMusic() {   // browsers only allow sound after a tap or key press,
 }
 function stopMusic() { clearInterval(MUSIC.timer); MUSIC.timer = 0; }
 const actions = { resetAsk, resetDo,   music:() => { musicOn = !musicOn; save.musicOff = !musicOn; store(); musicOn ? startMusic() : stopMusic(); state === "pause" ? pauseScreen() : menu(); },
-  menu, levels, shop:() => shop(), skins:() => skins(), abilities:() => abilities(), equip:k => { if (save.abOwned.includes(ABIL.findIndex(a => a[0] === k))) { save.abEquip = k; store(); } abilities(); }, premium:f => premium(f), redeem:f => redeem(f), roll,
+  menu, levels, shop:() => shop(), skins:() => skins(), abilities:() => abilities(), equip:k => { if (PREMIUM_ABIL.includes(k) && !unlocked("ability")) return premiumAbility(k); save.abEquip = k; store(); abilities(); },
+  pay:k => { if (PREMIUM_URL) window.open(PREMIUM_URL, "_blank"); premiumAbility(k, PREMIUM_URL ? PREMIUM_INFO : "Payment link is not set up yet. " + PREMIUM_INFO); }, premium:f => premium(f), redeem:f => redeem(f), roll,
   resume, start:i => start(+i),
-  vehicle:i => { i = +i; if (save.owned.includes(i)) { save.vehicle = i; store(); } shop(); },
+  vehicle:i => { i = +i; const v = VEHICLES[i];
+    if (!save.owned.includes(i)) {
+      if (v[1] === 5) return premiumVehicle(i);   // premium cars: JazzCash only
+      if (typeof v[3] !== "number") return shop("Special vehicles come from the roll.");
+      if (save.coins < v[3]) return shop("Not enough coins for " + v[0] + ".");
+      save.coins -= v[3]; save.owned.push(i); beep(600, 1200, 0.2);
+    }
+    save.vehicle = i; store(); shop(); },
+  payv:i => { i = +i; if (PREMIUM_URL) window.open(PREMIUM_URL, "_blank"); premiumVehicle(i, PREMIUM_URL ? PREMIUM_INFO : "Payment link is not set up yet. " + PREMIUM_INFO); },
+  redeemv:i => redeemVehicle(+i),
   skin:i => { if (save.skins.includes(+i)) { save.skin = +i; store(); } skins(); },
   upgrade:key => { const u = upg(), price = 100 * (u[key] + 1); if (u[key] < 3 && save.coins >= price) { save.coins -= price; u[key]++; store(); beep(600, 1200, .2); } shop(); } };
 $("panel").addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) actions[b.dataset.a](b.dataset.i); });
