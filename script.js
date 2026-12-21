@@ -67,7 +67,7 @@ let p = { x:110, y:360, vy:0, jumps:0, slide:0, safe:0, armor:0, djCd:0 };
 let things = [], sparks = [], pops = [], speed = 0, distance = 0, coins = 0, gap = 0;
 const goal = () => 4000 + level * 700;
 let musicOn = !save.musicOff;
-let abUsed = false;
+let abUsed = false, activeKey = "";   // activeKey = the ability running right now (its seconds show on the Abilities button)
 let fx = {}, reach = 0, shown = [], trayOpen = false, abNote = "";
 
 function resize() {
@@ -100,7 +100,7 @@ function menu() {
   state = "menu"; things = [];
   show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("levels","Play",0,'class="main"')}
     ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}${btn("resetAsk","Reset progress")}</div>
-    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 33 - Christmas welcome gift</small></p>`);
+    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 37 - smaller ability tiles</small></p>`);
 }
 function resetAsk() {
   show("Reset progress?", `<p>This deletes your coins, levels, vehicles, characters, upgrades, abilities and premium unlocks. It cannot be undone.</p>
@@ -252,8 +252,8 @@ function abilities(note = "") {
       `class="atile own ${eq ? "on" : ""} ${lock ? "lock" : ""}"`); };
   const free = ABIL.map(a => a[0]).filter(k => !PREMIUM_ABIL.includes(k));
   show("Abilities", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<p><small>Tap an ability to equip it. It works once per run. Simple abilities cost ${ABILITY_PRICE} coins each time. Premium abilities are permanent.</small></p>
-    <h2 class="sec">Simple abilities</h2><div class="grid">${free.map(tile).join("")}</div>
-    <h2 class="sec">Premium abilities</h2><div class="grid">${PREMIUM_ABIL.map(tile).join("")}</div>
+    <h2 class="sec">Simple abilities</h2><div class="grid agrid">${free.map(tile).join("")}</div>
+    <h2 class="sec">Premium abilities</h2><div class="grid agrid">${PREMIUM_ABIL.map(tile).join("")}</div>
     <div class="menu">${btn("resume","Back to game",0,'class="main"')}</div>`);
   previews();
 }
@@ -296,13 +296,20 @@ function icon(c, k) {   // small drawn logos for the ability panel
     dot(c, 31, 13, 5, Wh); line(c, Wh, 5, [31, 18], [31, 30], [25, 40]); line(c, Wh, 5, [31, 30], [37, 40]); }
   if (k === "dash") { shape(c, Wh, [7, 11], [20, 24], [7, 37], [14, 37], [27, 24], [14, 11]); shape(c, Wh, [22, 11], [35, 24], [22, 37], [29, 37], [42, 24], [29, 11]); }
 }
-function buildAbil() {   // bottom-left: coin counter, then your equipped ability and the Abilities button, both with logos
+function buildAbil() {   // bottom-left: coin counter, your equipped ability (until used) and the Abilities button, both with logos
   const a = ABIL.find(x => x[0] === save.abEquip), passive = a && a[0] === "revive"; lastTot = -1; lastAb = -1;
-  const sub = !a ? "" : passive ? (abUsed ? "USED" : "(PASSIVE)") : abUsed ? "USED" : PREMIUM_ABIL.includes(a[0]) ? "Tap or Q" : "Tap - " + ABILITY_PRICE;
   $("abil").innerHTML = `<div id="abcoins"><i class="cn"></i><b id="abnum">${save.coins + coins}</b></div><div id="abrow">`
-    + (a ? `<button id="abtn" ${passive || abUsed ? "disabled" : ""}><span>${a[1]}</span><canvas width="48" height="48" data-i="${a[0]}"></canvas><small>${sub}</small></button>` : "")
+    + (a && !abUsed ? `<button id="abtn"><span>${a[1]}</span><canvas width="48" height="48" data-i="${a[0]}"></canvas><small>${passive ? "(PASSIVE)" : PREMIUM_ABIL.includes(a[0]) ? "Tap or Q" : "Tap - " + ABILITY_PRICE}</small></button>` : "")
     + `<button id="abmenu"><canvas width="48" height="48" data-i="main"></canvas><span>Abilities</span></button></div>`;
   $("abil").querySelectorAll("canvas").forEach(c => icon(c.getContext("2d"), c.dataset.i));
+}
+function retireAbility() {   // a used ability's button flies into the Abilities button and disappears
+  const b = $("abtn"), m = $("abmenu");
+  if (!b || !m || !b.getBoundingClientRect) return buildAbil();
+  const r1 = b.getBoundingClientRect(), r2 = m.getBoundingClientRect();
+  b.disabled = true; b.style.pointerEvents = "none"; b.style.transition = "transform .55s cubic-bezier(.5,0,.8,.4), opacity .55s";
+  b.style.transform = `translate(${r2.left + r2.width / 2 - r1.left - r1.width / 2}px, ${r2.top + r2.height / 2 - r1.top - r1.height / 2}px) scale(.25)`; b.style.opacity = "0";
+  setTimeout(buildAbil, 560);
 }
 function useAbility() {
   const a = ABIL.find(x => x[0] === save.abEquip);
@@ -311,7 +318,7 @@ function useAbility() {
     if (save.coins + coins < ABILITY_PRICE) { pops.push({ x:p.x + 60, y:p.y - 90, life:1.2, txt:"Need " + ABILITY_PRICE + " coins" }); return beep(150, 100, 0.15); }
     const bank = Math.min(save.coins, ABILITY_PRICE); save.coins -= bank; coins -= ABILITY_PRICE - bank; store();
   }
-  abUsed = true; fx[a[0]] = a[2]; beep(500, 1400, 0.2); burst(p.x, p.y - 30, "#5ff5d0", 14); buildAbil();
+  abUsed = true; activeKey = a[0]; save.abEquip = ""; store(); fx[a[0]] = a[2]; beep(500, 1400, 0.2); burst(p.x, p.y - 30, "#5ff5d0", 14); retireAbility();
 }
 function face(c, x, y, f) {
   const eye = (ex, ey, r = 4, px = 0) => { dot(c, ex, ey, r, "#fff"); dot(c, ex + px, ey, r / 2, "#111"); };
@@ -376,7 +383,7 @@ function car(c, x, y, col, o) {
 /* ---------- gameplay ---------- */
 function resume() { state = "run"; $("panel").hidden = true; $("hud").hidden = $("pad").hidden = $("abil").hidden = false; buildAbil(); }
 function start(i) {
-  level = i; things = []; sparks = []; pops = []; distance = coins = 0; gap = 400; speed = 300 + i * 22; fx = {}; reach = 0; trayOpen = false; abNote = ""; abUsed = false; $("mark").style.left = Math.round((save.reach[i] || 0) * 100) + "%";
+  level = i; things = []; sparks = []; pops = []; distance = coins = 0; gap = 400; speed = 300 + i * 22; fx = {}; reach = 0; trayOpen = false; abNote = ""; abUsed = false; activeKey = ""; $("mark").style.left = Math.round((save.reach[i] || 0) * 100) + "%";
   p = { x:110, y:ground, vy:0, jumps:0, slide:0, safe:0, armor:upg().armor, djCd:0 };
   resume(); beep(440, 660, 0.1);
 }
@@ -460,7 +467,7 @@ function update(dt) {
   });
   if (hit) {
     burst(p.x, p.y - 30, "#ff5c7a", 20);
-    if (p.armor > 0) { p.armor--; p.safe = 1.2; beep(180, 90, 0.2); } else if (save.abEquip === "revive" && !abUsed) { abUsed = true; p.safe = 2; fx.shield = 2; beep(500, 1500, 0.3); buildAbil(); } else return end(false, hit);
+    if (p.armor > 0) { p.armor--; p.safe = 1.2; beep(180, 90, 0.2); } else if (save.abEquip === "revive" && !abUsed) { abUsed = true; save.abEquip = ""; store(); p.safe = 2; fx.shield = 2; beep(500, 1500, 0.3); retireAbility(); } else return end(false, hit);
   }
   reach = Math.max(reach, Math.min(1, distance / goal()));
   if (distance >= goal()) end(true);
@@ -601,9 +608,10 @@ function draw() {
     ctx.fillStyle = "#ffd45c"; ctx.font = "bold " + (q.v > 1 ? 26 : 20) + "px sans-serif"; ctx.textAlign = "center"; ctx.fillText("+" + q.v, q.x + 8, q.y); ctx.globalAlpha = 1; });
   if (fx.magnet > 0) { ctx.globalAlpha = 0.1; dot(ctx, p.x, p.y - 35, 260, "#ff8a9a"); ctx.globalAlpha = 1; }   // Coin Puller range
   if (fx.boost > 0) for (let i = 0; i < 6; i++) line(ctx, "#ffd45c99", 3, [p.x - 30 - i * 14, p.y - 70 + i * 12], [p.x - 90 - i * 14, p.y - 70 + i * 12]);
-  const abb = $("abtn");   // active ability: glow + countdown on its button
-  if (abb && abb.classList && save.abEquip) { const t = fx[save.abEquip] > 0 ? Math.ceil(fx[save.abEquip]) : 0;
-    if (t !== lastAb) { lastAb = t; abb.classList.toggle("active", t > 0); const sm = abb.querySelector("small"); if (sm) sm.textContent = abLabel(); } }
+  const am = $("abmenu");   // while an ability is active, the Abilities button shows its logo, name and seconds left
+  if (am && am.classList && activeKey) { const t = fx[activeKey] > 0 ? Math.ceil(fx[activeKey]) : 0;
+    if (t !== lastAb) { lastAb = t; am.classList.toggle("active", t > 0); const sp = am.querySelector("span"), cv = am.querySelector("canvas");
+      if (sp) sp.textContent = t > 0 ? ABIL.find(a => a[0] === activeKey)[1] + " " + t + "s" : "Abilities"; if (cv && cv.getContext) icon(cv.getContext("2d"), t > 0 ? activeKey : "main"); } }
   if (state === "run" || state === "pause") { const tot = save.coins + coins, el = $("abnum");   // live coin counter with a little pulse
     if (el && tot !== lastTot) { lastTot = tot; el.textContent = tot; } const k = Math.max(0, pulseUntil - time) / 0.25, box = $("abcoins"); if (box) box.style.transform = "scale(" + (1 + 0.35 * k) + ")"; }
   if (state === "run") {

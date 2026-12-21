@@ -95,3 +95,20 @@ ol.steps { text-align:left; margin:10px 0 16px 22px; line-height:1.6; font-size:
 #abil #abtn.active { box-shadow:0 0 14px 4px #5ff5d0; border-color:#5ff5d0; animation:abpulse .7s infinite alternate; }
 @keyframes abpulse { from { transform:scale(1); } to { transform:scale(1.06); } }
 .grid canvas { max-width:100%; }
+#abil #abmenu { min-width:84px; } #abil #abmenu span { white-space:nowrap; }
+#abil #abmenu.active { box-shadow:0 0 14px 4px #5ff5d0; border-color:#5ff5d0; animation:abpulse .7s infinite alternate; }
+
+/* compact ability button, slightly bigger Abilities button */
+#abil #abtn { width:68px; padding:3px 4px 4px; font-size:.62rem; letter-spacing:0; border-width:2px; border-radius:8px; }
+#abil #abtn canvas { width:30px; height:30px; margin:1px auto; }
+#abil #abtn small { font-size:.55rem; }
+#abil #abmenu { width:104px; min-width:104px; padding:8px 6px; font-size:.85rem; border-width:3px; }
+#abil #abmenu canvas { width:50px; height:50px; }
+#abrow { gap:6px; }
+
+/* smaller tiles inside the Abilities screen */
+.agrid { grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; }
+.atile { padding:5px 3px !important; border-width:2px !important; border-radius:10px; }
+.atile canvas[data-i] { width:42px !important; height:42px !important; }
+.atile .an { font-size:.68rem; margin-top:2px; }
+.atile small { font-size:.56rem !important; line-height:1.15; }
