@@ -5,26 +5,28 @@ const canvas = $("game"), ctx = canvas.getContext("2d");
 
 // name, price, colour
 const RAR = [["Common","#b8c0cc",50],["Uncommon","#5fd35f",28],["Rare","#4aa3ff",15],["Legendary","#ffb02e",6],["Mythic","#ff3df0",1],["Premium","#ffd700",0]];
-const VEHICLES = [["Skateboard",0,"#ff8a5c",0],["Scooter",0,"#5ff5d0",150],["Bicycle",1,"#ffd45c",300],["Go-kart",1,"#ff5c7a",450],["Motorbike",2,"#7aa2ff",1000],
+const VEHICLES = [["Santa Sleigh",0,"#d62828",0],["Scooter",0,"#5ff5d0",150],["Bicycle",1,"#ffd45c",300],["Go-kart",1,"#ff5c7a",450],["Motorbike",2,"#7aa2ff",1000],
   ["Hoverboard",2,"#c77dff",1600],["Rocket",3,"#eeeeee",null],["UFO",3,"#8dff6a",null],["Magic Carpet",2,"#c04ad9",null],["Dragon",4,"#2fbf5a",null],
   ["Taxi",1,"#ffd23f",600],["Police Car",2,"#3a6fd8",1300],["Jeep",1,"#4f8f3a",800],["Sports Car",3,"#e8283c",2000],["Monster Truck",3,"#ff7a1a",null],["Hypercar",4,"#19e6ff",null],
   ["Bavaro Sport",5,"#1c69d4",null],["Bugato Veyra",5,"#2a4fb0",null],["Toro Aventus",5,"#b6ff00",null],["Ferro Scuderia",5,"#d8141c",null],["Stern GT",5,"#c9ced6",null],["Royal Phantom",5,"#15151c",null]];
 // indexes 0-15: ten can be bought with coins (price), the rest come from rolls; 16-21 are premium cars
-const SKINS = [["Shadow",0,"#05030d",0],["Crimson Tongue",0,"#8c1230",1],["Cross-eyed Ocean",1,"#0b5d86",2],["Mustache Forest",1,"#1d6b43",4],["Cool Gold",2,"#b8860b",6],
-  ["Derpy",2,"#7a4bd0",5],["Cyclops",3,"#d6542a",3],["Zombie",3,"#5a8a4a",7],["Alien",3,"#4fe0a0",8],["King",4,"#ffcc33",9],
-  ["Buck Teeth Bob",0,"#8a5a2b",14],["Dizzy Dan",0,"#3d7cc9",15],["Shocked Sam",1,"#c9a227",16],["Wink Willy",1,"#c94f7c",17],["Sleepy Sid",2,"#4a6b8a",18],["Big Nose Ned",2,"#a05a2c",19],
-  ["Stern Steve",0,"#2b2f3a",20],["Angry Andy",1,"#8c1c1c",21],["Calm Monk",2,"#b8742a",22],["Cold Eyes",3,"#2c4a6b",23],["Determined Dave",3,"#1f6b4a",24],["Grim Gus",4,"#3a1f4a",25],
-  ["Rockstar Rex",5,"#7a1fa2",10],["Pop Queen Luna",5,"#e0457b",11],["Captain Thunder",5,"#1d4fd8",12],["Wizard Merlo",5,"#5b3ca8",13]];   // rarity 5 = premium (never rolled)
+const SKINS = [["Santa",0,"#c1121f",26,0],["Crimson Tongue",0,"#8c1230",1,100],["Cross-eyed Ocean",1,"#0b5d86",2,150],["Mustache Forest",1,"#1d6b43",4,200],
+  ["Cool Gold",2,"#b8860b",6,null],["Derpy",2,"#7a4bd0",5,null],["Cyclops",3,"#d6542a",3,null],["Zombie",3,"#5a8a4a",7,null],["Alien",3,"#4fe0a0",8,null],["King",4,"#ffcc33",9,null],
+  ["Rockstar Rex",5,"#7a1fa2",10,null],["Pop Queen Luna",5,"#e0457b",11,null],["Captain Thunder",5,"#1d4fd8",12,null],["Wizard Merlo",5,"#5b3ca8",13,null],
+  ["Buck Teeth Bob",0,"#8a5a2b",14,250],["Dizzy Dan",0,"#3d7cc9",15,300],["Shocked Sam",1,"#c9a227",16,null],["Wink Willy",1,"#c94f7c",17,350],["Sleepy Sid",2,"#4a6b8a",18,400],["Big Nose Ned",2,"#a05a2c",19,450],
+  ["Stern Steve",0,"#2b2f3a",20,500],["Angry Andy",1,"#8c1c1c",21,600],["Calm Monk",2,"#b8742a",22,null],["Cold Eyes",3,"#2c4a6b",23,null],["Determined Dave",3,"#1f6b4a",24,null],["Grim Gus",4,"#3a1f4a",25,null]];
+// 11 common (coins), 11 rare (roll), 4 premium (JazzCash, rarity 5)
 // key, name, seconds, price, description
 const ABIL = [["shield","Forcefield",8,150,"8s immunity"],["slow","Slow Motion",8,120,"game 2x slower, 8s"],["magnet","Coin Puller",8,150,"pulls coins, 8s"],
   ["boost","Speed Boost",8,100,"run faster, 8s"],["grav","Gravity Switch",8,250,"upside down, dodge all, 8s"],["clone","Shadow Clone",15,250,"a runner collects coins, 15s"],
   ["revive","Revive",0,300,"revives you once"],["dash","Air Dash",0.7,200,"premium: dash forward, immune"]];
 const PREMIUM_ABIL = ["revive", "clone", "dash"];   // paid premium abilities
 const PREMIUM_INFO = "Pay with JazzCash, then enter the code the owner sends you.";
+// Premium character codes work the same way: ROCKSTAR-REX-XXXX unlocks Rockstar Rex only (test codes: ROCKSTAR-REX-TEST, WIZARD-MERLO-TEST).
 // Vehicle codes unlock ONE vehicle: the code must start with that vehicle's key, e.g. TAXI-8F3K or BAVARO-SPORT-9XQ2 (test codes: TAXI-TEST, BAVARO-SPORT-TEST).
 // Separate premium codes for each kind. Test codes: SHADOW-CARS, SHADOW-HEROES, SHADOW-POWERS (delete them before you publish).
 // To make your own: in the browser console run shadowHash("YOURCODE") and paste the number into the right list.
-const CODE_HASHES = { vehicle:[2579690701887735, 7407135547326282], skin:[7944862090601713], ability:[4257020437404323] };
+const CODE_HASHES = { vehicle:[2579690701887735, 7407135547326282], skin:[4789332966589782, 1678965078653506], ability:[4257020437404323] };
 const hashCode = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); };
 window.shadowHash = hashCode;
@@ -32,9 +34,9 @@ const PREMIUM_URL = "";   // paste your JazzCash payment link here
 const UPGRADES = [["armor","Armor: extra hits"],["magnet","Magnet: pulls coins"],["spring","Spring: higher jump"]];
 // name, sky top, sky bottom, hills, weather, obstacle types
 const BASE_LEVELS = [
-  ["Twilight Hills","#1b1147","#ff8a70","#3b1d55","",["spike","rocks"]],
-  ["Neon City","#050a2a","#1f7a8c","#14213d","city",["spike","bar","mace"]],
-  ["Desert Heat","#d9793f","#ffd89c","#a3522f","",["spike","tall","zap","train"]],
+  ["Snowy Village","#0f2350","#a9d0ff","#e9f3ff","snow",["spike","rocks"]],
+  ["Candy Cane Forest","#1b2d5a","#ffc2d1","#2f7d57","snow",["spike","bar","mace"]],
+  ["North Pole","#050b24","#7fb2e5","#d6e8fa","snow",["spike","tall","zap","train"]],
   ["Deep Forest","#0f3d33","#9fd8a0","#14523a","leaf",["bar","spike","tall","turret","train","fbar"]],
   ["Snow Peaks","#4a6fa5","#e8f4ff","#8aa9c9","snow",["spike","saw","laser","train","fbar"]],
   ["Rainy Docks","#1c2733","#607489","#22303f","rain",["bar","saw","tall","mace","zap","train","fbar"]],
@@ -45,17 +47,13 @@ const BASE_LEVELS = [
 
 const ALL_OBS = ["spike","bar","tall","saw","drone","rocks","mace","zap","laser","turret","train","fbar"];
 const LEVELS = Array.from({ length:20 }, (_, i) => { const b = BASE_LEVELS[i % 10]; return i < 10 ? b : [b[0] + " II", b[1], b[2], b[3], b[4], ALL_OBS]; });
-const fresh = () => ({ coins:0, unlocked:1, owned:[0], vehicle:0, skins:[0], skin:0, up:{}, ab:{}, reach:{}, premium:false, prem:{}, abOwned:[], abEquip:"" });
+const fresh = () => ({ coins:0, unlocked:1, owned:[0], vehicle:0, skins:[0], skin:0, up:{}, ab:{}, reach:{}, premium:false, prem:{}, abOwned:[], abEquip:"", gift:false });
 let save = fresh();
 try { Object.assign(save, JSON.parse(localStorage.getItem("shadowRunnerSave"))); } catch (e) {}
 const store = () => { try { localStorage.setItem("shadowRunnerSave", JSON.stringify(save)); } catch (e) {} };
 const unlocked = cat => !!(save.prem && save.prem[cat]);
 const syncPremium = () => {   // gives premium items only for sections that were unlocked with their own code
   save.premium = false;       // older builds unlocked everything with one code: that is cancelled
-  [["skin", SKINS, "skins"]].forEach(([cat, list, key]) => {
-    if (unlocked(cat)) list.forEach((k, n) => { if (k[1] === 5 && !save[key].includes(n)) save[key].push(n); });
-    else { save[key] = save[key].filter(n => list[n][1] < 5); if (!save[key].includes(save[cat])) save[cat] = 0; }
-  });
   ABIL.forEach((a, n) => { if (!PREMIUM_ABIL.includes(a[0]) && !save.abOwned.includes(n)) save.abOwned.push(n); });   // the 5 free abilities are always yours
   const pa = PREMIUM_ABIL.map(k => ABIL.findIndex(a => a[0] === k));
   if (unlocked("ability")) pa.forEach(n => { if (!save.abOwned.includes(n)) save.abOwned.push(n); });
@@ -102,7 +100,7 @@ function menu() {
   state = "menu"; things = [];
   show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("levels","Play",0,'class="main"')}
     ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}${btn("resetAsk","Reset progress")}</div>
-    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 30 - coins for common, 500 roll for special, JazzCash for premium</small></p>`);
+    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 33 - Christmas welcome gift</small></p>`);
 }
 function resetAsk() {
   show("Reset progress?", `<p>This deletes your coins, levels, vehicles, characters, upgrades, abilities and premium unlocks. It cannot be undone.</p>
@@ -112,19 +110,53 @@ function resetDo() {
   const off = save.musicOff;
   save = fresh(); save.musicOff = off; fx = {}; trayOpen = false;
   try { localStorage.removeItem("shadowRunnerSave"); } catch (e) {}
-  syncPremium(); store(); beep(300, 120, 0.3); menu();
+  syncPremium(); store(); beep(300, 120, 0.3); startScreen();
+}
+/* ---------- Christmas welcome gift: shown once, on the first launch ---------- */
+const GIFT = { coins:500, vehicle:6, skin:9 };   // 500 coins + the Rocket (special vehicle) + King (special character)
+let giftT0 = 0, giftPanel = false;
+function startScreen() { save.gift ? menu() : giftScreen(); }
+function giftScreen() {
+  state = "gift"; things = [];
+  show("Merry Christmas!", `<p>Santa left a special gift for you.</p><div class="menu">${btn("giftopen","Open gift",0,'class="main"')}</div>`);
+}
+function giftOpen() {
+  if (state !== "gift") return;
+  state = "giftopen"; giftT0 = time; giftPanel = false; $("panel").hidden = true;
+  save.coins += GIFT.coins; if (!save.owned.includes(GIFT.vehicle)) save.owned.push(GIFT.vehicle); if (!save.skins.includes(GIFT.skin)) save.skins.push(GIFT.skin);
+  save.gift = true; store();   // claimed straight away, so closing the page cannot lose it
+  for (let i = 0; i < 6; i++) burst(W / 2, ground - 80, ["#ff5c7a", "#ffd45c", "#5ff5d0", "#fff", "#8dff6a"][i % 5], 14);
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, f * 1.02, 0.25), i * 160));
+}
+function drawGift() {
+  const t = state === "giftopen" ? time - giftT0 : 0, cx = W / 2, by = ground - 6, open = t > 0.7;
+  const shake = open ? 0 : state === "gift" ? Math.sin(time * 12) * 0.05 : Math.sin(time * 45) * 0.12;
+  ctx.save(); ctx.translate(cx, by); ctx.rotate(shake); ctx.fillStyle = "#d62828"; ctx.fillRect(-46, -72, 92, 72); ctx.fillStyle = "#ffd45c"; ctx.fillRect(-8, -72, 16, 72); ctx.restore();
+  const lid = (ox, oy, rot) => { ctx.save(); ctx.translate(cx + ox, by - 72 + oy); ctx.rotate(rot); ctx.fillStyle = "#b01e1e"; ctx.fillRect(-52, -22, 104, 22); ctx.fillStyle = "#ffd45c"; ctx.fillRect(-8, -22, 16, 22);
+    dot(ctx, -14, -28, 11, "#ffd45c", 8); dot(ctx, 14, -28, 11, "#ffd45c", 8); ctx.restore(); };
+  if (!open) lid(0, 0, shake); else { const lt = t - 0.7; lid(lt * 140, -lt * 300 + lt * lt * 380, lt * 7); }
+  if (open && t < 1.6) { ctx.globalAlpha = Math.max(0, 1 - (t - 0.7) / 0.9); dot(ctx, cx, by - 70, 30 + (t - 0.7) * 380, "#fff7c4"); ctx.globalAlpha = 1; }
+  const item = (t0, x, art, label, sub) => {   // rewards pop out one after another
+    if (t < t0) return; const k = Math.min(1, (t - t0) * 3), sc = k * (1 + 0.14 * Math.sin(k * Math.PI));
+    ctx.save(); ctx.translate(x, ground - 135); ctx.scale(sc, sc); art(); ctx.restore();
+    ctx.globalAlpha = k; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#000"; ctx.font = "bold 18px sans-serif"; ctx.fillStyle = "#fff";
+    ctx.strokeText(label, x, ground - 112); ctx.fillText(label, x, ground - 112); ctx.font = "bold 13px sans-serif"; ctx.fillStyle = "#ffd45c"; ctx.strokeText(sub, x, ground - 96); ctx.fillText(sub, x, ground - 96); ctx.globalAlpha = 1;
+  };
+  item(1.0, cx - 150, () => { const q = Math.abs(Math.cos(time * 4)); dot(ctx, 0, -45, 6 + 30 * q, "#b8860b", 34); dot(ctx, 0, -47, 4 + 26 * q, "#ffd45c", 31); }, "+" + GIFT.coins + " coins", "Christmas bonus");
+  item(1.7, cx, () => { ctx.scale(1.25, 1.25); rider(ctx, 0, 0, GIFT.vehicle, save.skin); }, VEHICLES[GIFT.vehicle][0], "Special vehicle unlocked");
+  item(2.4, cx + 150, () => { ctx.scale(1.5, 1.5); rider(ctx, 0, 0, -1, GIFT.skin); }, SKINS[GIFT.skin][0], "Special character unlocked");
 }
 function levels() {
   show("Levels", `<div class="grid">${LEVELS.map((l, i) => btn("start", `${i + 1}. ${l[0]}<small>${i < save.unlocked ? "Best " + Math.round((save.reach[i] || 0) * 100) + "%" : "Locked"}</small>`, i,
     i < save.unlocked ? "" : "disabled")).join("")}</div><div class="menu">${btn("menu","Back")}</div>`);
 }
 function card(kind, list, i, owned, sel) {
-  const has = owned.includes(i), r = RAR[list[i][1]], price = kind === "vehicle" ? list[i][3] : null, prem = kind === "vehicle" && list[i][1] === 5;
+  const has = owned.includes(i), r = RAR[list[i][1]], price = kind === "vehicle" ? list[i][3] : list[i][4], prem = list[i][1] === 5;
   const buyable = !has && typeof price === "number", poor = buyable && save.coins < price;
   const label = sel === i ? "Selected" : has ? "Select" : buyable ? price + " coins" : prem ? "Unlock - JazzCash" : "Locked";
   return btn(kind, `<canvas width="140" height="90" ${has ? "" : 'style="filter:brightness(0)"'} data-v="${kind === "vehicle" ? i : save.vehicle}" data-s="${kind === "skin" ? i : save.skin}"></canvas>
-    <b>${list[i][0]}</b>${r[0] === "Premium" ? "<br><small>Premium</small>" : ""}<small>${label}</small>`, i,
-    `class="${sel === i ? "on" : ""}" style="border-color:${r[1]}" ${has || prem || (buyable && !poor) ? "" : "disabled"}`);   // common: buy with coins, special: roll, premium: JazzCash
+    <b>${list[i][0]}</b>${prem ? "<br><small>Premium</small>" : ""}<small>${label}</small>`, i,
+    `class="${sel === i ? "on" : ""}" style="border-color:${r[1]}" ${has || prem || (buyable && !poor) ? "" : "disabled"}`);   // common: coins, rare/special: roll, premium: JazzCash
 }
 function previews() {
   $("panel").querySelectorAll("canvas").forEach(c => c.dataset.i ? icon(c.getContext("2d"), c.dataset.i) : rider(c.getContext("2d"), 70, 80, +c.dataset.v, +c.dataset.s));
@@ -158,26 +190,41 @@ function redeemVehicle(i) {
   save.vehicle = i; store(); beep(500, 1600, 0.4); shop(VEHICLES[i][0] + " unlocked forever!");
 }
 function skins(note = "") {
-  const idx = r => SKINS.map((_, i) => i).filter(i => (SKINS[i][1] === 5) === r);
-  show("Characters", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<div class="menu">${btn("roll","Roll a character - 1000 coins","skin",'class="main"')}</div>${ODDS}
-    <div class="grid">${idx(false).map(i => card("skin", SKINS, i, save.skins, save.skin)).join("")}</div>
-    <h2>Premium characters</h2><p><small>${PREMIUM_INFO}</small></p>
-    <div class="grid">${idx(true).map(i => card("skin", SKINS, i, save.skins, save.skin)).join("")}</div>
-    <div class="menu">${unlocked("skin") ? "" : btn("premium","Unlock premium characters - pay with JazzCash","skin") + btn("redeem","I have a premium characters code","skin")}${btn("menu","Back")}</div>`);
+  const pick = f => SKINS.map((_, i) => i).filter(f).map(i => card("skin", SKINS, i, save.skins, save.skin)).join("");
+  show("Characters", `<p>Coins: ${save.coins}</p>${note ? `<p>${note}</p>` : ""}<p><small>Common: buy with coins. Rare: roll for 500 coins. Premium: unlock forever with JazzCash.</small></p>
+    <h2>Common characters</h2><div class="grid">${pick(i => typeof SKINS[i][4] === "number")}</div>
+    <h2>Rare characters</h2><div class="menu">${btn("roll","Roll a rare character - 500 coins","skin",'class="main"')}</div>${ODDS}
+    <div class="grid">${pick(i => SKINS[i][4] === null && SKINS[i][1] < 5)}</div>
+    <h2>Premium characters</h2><div class="grid">${pick(i => SKINS[i][1] === 5)}</div>
+    <div class="menu">${btn("menu","Back")}</div>`);
   previews();
+}
+const skey = i => SKINS[i][0].toUpperCase().replace(/[^A-Z0-9]+/g, "-");
+function premiumSkin(i, note = "") {
+  show(SKINS[i][0], `<canvas width="140" height="90" data-v="${save.vehicle}" data-s="${i}"></canvas><p>Unlock <b>${SKINS[i][0]}</b> forever: pay once and it is yours.</p>${note ? `<p>${note}</p>` : ""}
+    <ol class="steps"><li>Tap "Pay with JazzCash" and send the payment.</li><li>The owner sends you a code that starts with <b>${skey(i)}-</b></li><li>Tap "Enter code" and type it in.</li></ol>
+    <div class="menu">${btn("pays","Pay with JazzCash",i,'class="main"')}${btn("redeems","Enter code",i)}${btn("skins","Back")}</div>`);
+  previews();
+}
+function redeemSkin(i) {
+  const code = (window.prompt("Enter your code for " + SKINS[i][0] + ":") || "").trim().toUpperCase();
+  if (!code) return premiumSkin(i);
+  if (!code.startsWith(skey(i) + "-") || !CODE_HASHES.skin.includes(hashCode(code))) return premiumSkin(i, "That code is not valid for this character.");
+  if (!save.skins.includes(i)) save.skins.push(i);
+  save.skin = i; store(); beep(500, 1600, 0.4); skins(SKINS[i][0] + " unlocked forever!");
 }
 const ACOL = { shield:"#5ff5d0", slow:"#9ad7ff", magnet:"#ff8a9a", boost:"#ffd45c", grav:"#ffffff", revive:"#ff6b9a", clone:"#cfd8ff", dash:"#ffffff" };
 let lastTot = -1, pulseUntil = 0, lastAb = -1;
 const abLabel = () => { const k = save.abEquip, t = fx[k] > 0 ? Math.ceil(fx[k]) : 0;   // button text: seconds left while active
   return t ? t + "s left" : k === "revive" ? (abUsed ? "USED" : "(PASSIVE)") : abUsed ? "USED" : PREMIUM_ABIL.includes(k) ? "Tap or Q" : "Tap - " + ABILITY_PRICE; };
 const ABILITY_PRICE = 100;   // simple abilities cost this many coins every time you use one; premium ones are permanent
-const ROLL_COST = { vehicle:500, common:300, skin:1000, ability:1000 };
+const ROLL_COST = { vehicle:500, common:300, skin:500, ability:1000 };
 function roll(kind) {
   const cost = ROLL_COST[kind], back = { vehicle:shop, common:shop, skin:skins, ability:abilities }[kind];
   if (save.coins < cost) return back("Not enough coins. This roll costs " + cost + ".");
   const list = kind === "skin" ? SKINS : kind === "ability" ? ABIL : VEHICLES, owned = kind === "skin" ? save.skins : kind === "ability" ? save.abOwned : save.owned;
   const can = list.map((_, i) => i).filter(i => kind === "common" ? typeof list[i][3] === "number" : kind === "vehicle" ? list[i][1] < 5 && list[i][3] === null
-    : kind === "skin" ? list[i][1] < 5 : !PREMIUM_ABIL.includes(list[i][0]));
+    : kind === "skin" ? list[i][1] < 5 && list[i][4] === null : !PREMIUM_ABIL.includes(list[i][0]));
   let pick;
   if (kind === "vehicle" || kind === "skin") {   // rarer items are harder to get
     let r = Math.random() * 100, ri = 0; for (; ri < 4 && (r -= RAR[ri][2]) >= 0; ri++);
@@ -290,6 +337,10 @@ function face(c, x, y, f) {
   if (f === 13) { shape(c, "#3b2a8c", [x - 12, y - 6], [x + 2, y - 31], [x + 15, y - 6]); dot(c, x + 2, y - 20, 2.5, "#ffd45c"); line(c, "#ffd45c", 2.5, [x - 13, y - 6], [x + 16, y - 6]);   // Wizard Merlo: star hat, round glasses, long white beard
     dot(c, x - 2, y - 1, 5, "#fff"); dot(c, x + 8, y - 1, 5, "#fff"); dot(c, x - 2, y - 1, 2, "#111"); dot(c, x + 8, y - 1, 2, "#111");
     shape(c, "#f2f2f2", [x - 10, y + 3], [x + 14, y + 3], [x + 10, y + 12], [x + 2, y + 26], [x - 7, y + 12]); }
+  if (f === 26) { dot(c, x, y + 1, 9.5, "#f2c9a0");   // Santa: peach face, white beard and moustache, red hat with pom-pom
+    dot(c, x - 3.5, y - 1, 1.8, "#111"); dot(c, x + 3.5, y - 1, 1.8, "#111");
+    shape(c, "#fff", [x - 9, y + 1], [x + 9, y + 1], [x + 7, y + 11], [x, y + 21], [x - 7, y + 11]); line(c, "#fff", 4, [x - 6, y + 5], [x, y + 3], [x + 6, y + 5]); dot(c, x, y + 2, 2.6, "#ff8a8a");
+    shape(c, "#d62828", [x - 12, y - 5], [x, y - 28], [x + 12, y - 5]); c.fillStyle = "#fff"; c.fillRect(x - 13, y - 8, 26, 5); dot(c, x, y - 28, 4, "#fff"); }
   if (f === 14) { eye(x - 3, y - 3, 3.5); eye(x + 6, y - 3, 3.5); line(c, "#fff", 2, [x - 4, y + 4], [x + 9, y + 4]); c.fillStyle = "#fff"; c.fillRect(x - 1, y + 4, 4, 6); c.fillRect(x + 4, y + 4, 4, 6); }
   if (f === 15) { [x - 3, x + 7].forEach(ex => { dot(c, ex, y - 3, 4.5, "#fff"); dot(c, ex, y - 3, 3, "#111"); dot(c, ex, y - 3, 1.5, "#fff"); }); line(c, "#fff", 2, [x - 4, y + 6], [x - 1, y + 4], [x + 2, y + 7], [x + 5, y + 4], [x + 8, y + 6]); dot(c, x + 6, y + 10, 2.5, "#ff6b9a", 3); }
   if (f === 16) { eye(x - 3, y - 3, 5.5); eye(x + 7, y - 3, 5.5); dot(c, x + 2, y + 8, 3.5, "#111", 4.5); line(c, "#fff", 2, [x - 8, y - 11], [x - 1, y - 12]); line(c, "#fff", 2, [x + 4, y - 12], [x + 12, y - 11]); }
@@ -372,6 +423,10 @@ function spawn() {
   gap = speed * (Math.max(0.8, 1.25 - level * 0.03) + Math.random() * 0.4);
 }
 function update(dt) {
+  if (state === "giftopen") {   // confetti while the gift opens, then the summary panel
+    if (time - giftT0 < 3 && Math.random() < 0.3) burst(W * (0.15 + 0.7 * Math.random()), 30, ["#ff5c7a", "#ffd45c", "#5ff5d0", "#fff", "#8dff6a"][Math.random() * 5 | 0], 3);
+    if (!giftPanel && time - giftT0 > 3.3) { giftPanel = true; show("Enjoy your gifts!", `<p>You got ${GIFT.coins} coins, the ${VEHICLES[GIFT.vehicle][0]} and ${SKINS[GIFT.skin][0]}. Find them in Vehicles and Characters.</p><div class="menu">${btn("giftdone","Awesome!",0,'class="main"')}</div>`); }
+  }
   if (state === "pause" || state === "end" || trayOpen) return;   // the ability panel pauses the game
   const real = dt; if (fx.slow > 0) dt *= 0.5;
   for (const k in fx) fx[k] = Math.max(0, fx[k] - real);
@@ -429,13 +484,17 @@ function wheel(c, x, y, r) {
 // Draws vehicle v with skin s; (x, y) is the point touching the ground.
 function rider(c, x, y, v, s, sliding) {
   const col = v < 0 ? "#fff" : VEHICLES[v][2], ink = SKINS[s][2], wave = Math.sin(time * 14) * 4;
-  const seat = y - (v < 0 ? 28 : [10, 12, 30, 16, 26, 18, 30, 24, 22, 38, 34, 34, 40, 28, 56, 26, 32, 30, 24, 25, 32, 40][v]), head = seat - (sliding ? 16 : 40), lean = sliding ? -12 : 7;
+  const seat = y - (v < 0 ? 28 : [26, 12, 30, 16, 26, 18, 30, 24, 22, 38, 34, 34, 40, 28, 56, 26, 32, 30, 24, 25, 32, 40][v]), head = seat - (sliding ? 16 : 40), lean = sliding ? -12 : 7;
   line(c, "#ff5c7a", 5, [x + lean, head + 11], [x - 25, head + 8 + wave], [x - 45, head + 16 - wave]);
   line(c, ink, 7, [x + 12, seat], [x + 6, seat - 14], [x, seat - 8]);
   line(c, ink, 13, [x, seat - 9], [x + lean, head + 13]);
   dot(c, x + lean + 2, head, 11, ink); face(c, x + lean + 2, head, SKINS[s][3]);
   line(c, ink, 5, [x + lean, head + 15], [x + 24, seat - 12]);
-  if (v === 0) { line(c, col, 6, [x - 28, y - 14], [x - 22, y - 9], [x + 22, y - 9], [x + 28, y - 14]); wheel(c, x - 16, y - 4, 4); wheel(c, x + 16, y - 4, 4); }
+  if (v === 0) {   // Santa's sleigh: red body, gold trim and runners, sack of gifts
+    shape(c, col, [x - 34, y - 12], [x - 30, y - 30], [x + 14, y - 30], [x + 26, y - 40], [x + 36, y - 38], [x + 30, y - 24], [x + 24, y - 12]);
+    line(c, "#ffd45c", 3, [x - 33, y - 22], [x + 29, y - 22]); line(c, "#ffd45c", 4, [x - 36, y - 4], [x + 30, y - 4], [x + 38, y - 14]);
+    line(c, "#ffd45c", 3, [x - 20, y - 12], [x - 20, y - 4]); line(c, "#ffd45c", 3, [x + 12, y - 12], [x + 12, y - 4]);
+    dot(c, x - 26, y - 40, 10, "#8d5524", 11); dot(c, x - 26, y - 52, 3.5, "#c58b4a"); dot(c, x - 22, y - 38, 3, "#ff5c7a"); }
   if (v === 1) { line(c, col, 6, [x - 24, y - 10], [x + 20, y - 10], [x + 26, seat - 22], [x + 18, seat - 22]); wheel(c, x - 22, y - 7, 7); wheel(c, x + 24, y - 7, 7); }
   if (v === 2) { wheel(c, x - 24, y - 15, 15); wheel(c, x + 26, y - 15, 15); line(c, col, 4, [x - 24, y - 15], [x, seat], [x + 20, seat], [x, y - 15], [x - 24, y - 15]); line(c, col, 4, [x + 26, y - 15], [x + 18, seat - 14]); }
   if (v === 3) { shape(c, col, [x - 34, y - 8], [x - 30, y - 30], [x - 14, y - 16], [x + 20, y - 24], [x + 38, y - 8]); wheel(c, x - 22, y - 8, 9); wheel(c, x + 24, y - 8, 9); }
@@ -451,10 +510,11 @@ function rider(c, x, y, v, s, sliding) {
   if (v < 0) { const k = Math.sin(scroll / 25) * 16; line(c, ink, 7, [x, y - 28], [x + k, y]); line(c, ink, 7, [x, y - 28], [x - k, y]); }
 }
 function draw() {
-  const [, top, bottom, hill, weather] = LEVELS[state === "menu" || state === "loading" ? 0 : level];
+  const lvNow = ["menu", "loading", "gift", "giftopen"].includes(state) ? 0 : level, xmas = lvNow < 3;   // levels 1-3 are Christmas levels
+  const [, top, bottom, hill, weather] = LEVELS[lvNow];
   const sky = ctx.createLinearGradient(0, 0, 0, ground);
   sky.addColorStop(0, top); sky.addColorStop(1, bottom); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  dot(ctx, W * 0.78, ground - 210, 45, "#ffe4b8cc");
+  dot(ctx, W * 0.78, ground - 210, 45, xmas ? "#f4f8ffdd" : "#ffe4b8cc");
   const parallax = (f, step, fn) => { for (let i = -(scroll * f % step) - step; i < W + step; i += step) fn(i, Math.round((i + scroll * f) / step)); };
   if (weather !== "stars") { ctx.globalAlpha = 0.25; parallax(0.04, 230, (i, n) => { dot(ctx, i + 60, 60 + n % 3 * 28, 46, "#fff", 14); dot(ctx, i + 100, 52 + n % 3 * 28, 30, "#fff", 12); }); ctx.globalAlpha = 1; }
   if (weather !== "city") { ctx.globalAlpha = 0.5; parallax(0.1, 40, (i, n) => { const bh = 50 + Math.abs(n * 53) % 70; ctx.fillStyle = hill; ctx.fillRect(i, ground - bh - 60, 30, bh); }); ctx.globalAlpha = 1; }
@@ -480,8 +540,12 @@ function draw() {
     if (weather === "rain") line(ctx, "#cfe6ff88", 1.5, [x, y], [x - 4, y + 14]);
     else dot(ctx, x, y, weather === "stars" ? 1 + Math.sin(time * 3 + i) / 2 : 3, { stars:"#fff", snow:"#fff", leaf:"#b7e36a", ember:"#ffb13d" }[weather]);
   }
-  ctx.fillStyle = "#120b2e"; ctx.fillRect(0, ground, W, H - ground); line(ctx, "#5ff5d0", 4, [0, ground], [W, ground]);
-  for (let x = -(scroll % 90); x < W; x += 90) line(ctx, "#3b2a66", 4, [x, ground + 26], [x + 40, ground + 26]);
+  if (xmas) parallax(0.55, 170, (i, n) => { const h = 70 + Math.abs(n * 37) % 40, bx = i + 40;   // Christmas trees with lights and snow
+    shape(ctx, "#1b5e3b", [bx - 28, ground], [bx, ground - h], [bx + 28, ground]); shape(ctx, "#2f8f57", [bx - 20, ground - h * .45], [bx, ground - h], [bx + 20, ground - h * .45]);
+    shape(ctx, "#fff", [bx - 8, ground - h * .8], [bx, ground - h], [bx + 8, ground - h * .8]); dot(ctx, bx, ground - h - 3, 3, "#ffd45c");
+    [[-9, .3, "#ff5c7a"], [10, .45, "#ffd45c"], [-4, .62, "#5ff5d0"]].forEach(([dx, f, col]) => dot(ctx, bx + dx, ground - h * f, 3, col)); });
+  ctx.fillStyle = xmas ? "#dbe9f7" : "#120b2e"; ctx.fillRect(0, ground, W, H - ground); line(ctx, xmas ? "#ffffff" : "#5ff5d0", 4, [0, ground], [W, ground]);
+  for (let x = -(scroll % 90); x < W; x += 90) line(ctx, xmas ? "#b9cfe6" : "#3b2a66", 4, [x, ground + 26], [x + 40, ground + 26]);
   things.forEach(t => {
     const { type, x, y, w, h } = t;
     const mx = x + w / 2, my = y + h / 2;
@@ -531,6 +595,7 @@ function draw() {
   if (fx.shield > 0) { ctx.globalAlpha = 0.35; dot(ctx, p.x, p.y - 35, 52, "#5ff5d0"); ctx.globalAlpha = 1; }
   if (fx.slow > 0) { ctx.fillStyle = "#4a3cff26"; ctx.fillRect(0, 0, W, H); }
   sparks.forEach(s => dot(ctx, s.x, s.y, s.life * 7, s.color));
+  if (state === "gift" || state === "giftopen") drawGift();
   pops.forEach(q => { ctx.globalAlpha = Math.min(1, q.life * 2); if (q.txt) { ctx.fillStyle = "#ff8a9a"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.fillText(q.txt, q.x, q.y); ctx.globalAlpha = 1; return; } const sq = Math.abs(Math.cos(q.life * 14));   // spinning coin + amount, rising from where the coin was
     dot(ctx, q.x - 14, q.y - 6, 3 + 8 * sq, "#b8860b", 10); dot(ctx, q.x - 14, q.y - 7, 2 + 7 * sq, "#ffd45c", 9);
     ctx.fillStyle = "#ffd45c"; ctx.font = "bold " + (q.v > 1 ? 26 : 20) + "px sans-serif"; ctx.textAlign = "center"; ctx.fillText("+" + q.v, q.x + 8, q.y); ctx.globalAlpha = 1; });
@@ -589,7 +654,7 @@ function startMusic() {   // browsers only allow sound after a tap or key press,
   } catch (e) {}
 }
 function stopMusic() { clearInterval(MUSIC.timer); MUSIC.timer = 0; }
-const actions = { resetAsk, resetDo,   music:() => { musicOn = !musicOn; save.musicOff = !musicOn; store(); musicOn ? startMusic() : stopMusic(); state === "pause" ? pauseScreen() : menu(); },
+const actions = { giftopen:giftOpen, giftdone:menu, resetAsk, resetDo,   music:() => { musicOn = !musicOn; save.musicOff = !musicOn; store(); musicOn ? startMusic() : stopMusic(); state === "pause" ? pauseScreen() : menu(); },
   menu, levels, shop:() => shop(), skins:() => skins(), abilities:() => abilities(), equip:k => { if (PREMIUM_ABIL.includes(k) && !unlocked("ability")) return premiumAbility(k); save.abEquip = k; store(); abilities(); },
   pay:k => { if (PREMIUM_URL) window.open(PREMIUM_URL, "_blank"); premiumAbility(k, PREMIUM_URL ? PREMIUM_INFO : "Payment link is not set up yet. " + PREMIUM_INFO); }, premium:f => premium(f), redeem:f => redeem(f), roll,
   resume, start:i => start(+i),
@@ -603,7 +668,16 @@ const actions = { resetAsk, resetDo,   music:() => { musicOn = !musicOn; save.mu
     save.vehicle = i; store(); shop(); },
   payv:i => { i = +i; if (PREMIUM_URL) window.open(PREMIUM_URL, "_blank"); premiumVehicle(i, PREMIUM_URL ? PREMIUM_INFO : "Payment link is not set up yet. " + PREMIUM_INFO); },
   redeemv:i => redeemVehicle(+i),
-  skin:i => { if (save.skins.includes(+i)) { save.skin = +i; store(); } skins(); },
+  skin:i => { i = +i; const k = SKINS[i];
+    if (!save.skins.includes(i)) {
+      if (k[1] === 5) return premiumSkin(i);   // premium characters: JazzCash only
+      if (typeof k[4] !== "number") return skins("Rare characters come from the roll.");
+      if (save.coins < k[4]) return skins("Not enough coins for " + k[0] + ".");
+      save.coins -= k[4]; save.skins.push(i); beep(600, 1200, 0.2);
+    }
+    save.skin = i; store(); skins(); },
+  pays:i => { i = +i; if (PREMIUM_URL) window.open(PREMIUM_URL, "_blank"); premiumSkin(i, PREMIUM_URL ? PREMIUM_INFO : "Payment link is not set up yet. " + PREMIUM_INFO); },
+  redeems:i => redeemSkin(+i),
   upgrade:key => { const u = upg(), price = 100 * (u[key] + 1); if (u[key] < 3 && save.coins >= price) { save.coins -= price; u[key]++; store(); beep(600, 1200, .2); } shop(); } };
 $("panel").addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && !b.disabled) actions[b.dataset.a](b.dataset.i); });
 $("pause").addEventListener("click", pause);
@@ -622,5 +696,5 @@ addEventListener("keydown", e => {
 addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); if (audio) document.hidden ? audio.suspend() : audio.resume(); });
 ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, startMusic));
-resize(); p.y = ground; requestAnimationFrame(frame); setTimeout(menu, 1100);
+resize(); p.y = ground; requestAnimationFrame(frame); setTimeout(startScreen, 1100);
 })();
