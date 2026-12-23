@@ -118,3 +118,8 @@ ol.steps { text-align:left; margin:10px 0 16px 22px; line-height:1.6; font-size:
 .diff b { display:block; font-size:2rem; letter-spacing:3px; }
 .diff span { display:block; font-weight:700; font-size:1.05rem; }
 .diff small { display:block; opacity:.85; font-size:.85rem; margin-top:4px; }
+
+/* phones held upright: put the coin counter + ability buttons in the empty ground area above Slide, so they never cover the character */
+@media (orientation: portrait) {
+  #abil { top:auto; bottom:calc(160px + env(safe-area-inset-bottom)); transform:none; }
+}
