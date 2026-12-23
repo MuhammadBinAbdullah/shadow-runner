@@ -47,7 +47,7 @@ const BASE_LEVELS = [
 
 const ALL_OBS = ["spike","bar","tall","saw","drone","rocks","mace","zap","laser","turret","train","fbar"];
 const LEVELS = Array.from({ length:20 }, (_, i) => { const b = BASE_LEVELS[i % 10]; return i < 10 ? b : [b[0] + " II", b[1], b[2], b[3], b[4], ALL_OBS]; });
-const fresh = () => ({ coins:0, unlocked:1, owned:[0], vehicle:0, skins:[0], skin:0, up:{}, ab:{}, reach:{}, premium:false, prem:{}, abOwned:[], abEquip:"", gift:false });
+const fresh = () => ({ coins:0, unlocked:1, owned:[0], vehicle:0, skins:[0], skin:0, up:{}, ab:{}, reach:{}, premium:false, prem:{}, abOwned:[], abEquip:"", gift:false, unlockedM:1, unlockedH:1 });
 let save = fresh();
 try { Object.assign(save, JSON.parse(localStorage.getItem("shadowRunnerSave"))); } catch (e) {}
 const store = () => { try { localStorage.setItem("shadowRunnerSave", JSON.stringify(save)); } catch (e) {} };
@@ -65,7 +65,20 @@ const upg = (v = save.vehicle) => save.up[v] || (save.up[v] = { armor:0, magnet:
 let W = 800, H = 450, ground = 360, state = "loading", level = 0, last = 0, time = 0, scroll = 0, audio, touchY = 0;
 let p = { x:110, y:360, vy:0, jumps:0, slide:0, safe:0, armor:0, djCd:0 };
 let things = [], sparks = [], pops = [], speed = 0, distance = 0, coins = 0, gap = 0;
-const goal = () => 4000 + level * 700;
+// difficulty modes: levels, starting speed, speed per level, speed cap, acceleration, gap between obstacles (seconds), level length, coin bonus
+const MODES = {
+  easy:   { name:"Easy",   color:"#2ecc71", text:"#10131f", n:20, v0:260, dv:10, cap:560, a0:2, a1:0.12, gap0:1.45, gap1:0.02, gapMin:1.1,  g0:3200, g1:300, bonus:1 },
+  medium: { name:"Medium", color:"#f1c40f", text:"#10131f", n:15, v0:340, dv:24, cap:760, a0:3, a1:0.25, gap0:1.25, gap1:0.02, gapMin:0.95, g0:3800, g1:500, bonus:1.5 },
+  hard:   { name:"Hard",   color:"#e74c3c", text:"#ffffff", n:10, v0:450, dv:38, cap:900, a0:4, a1:0.45, gap0:1.1,  gap1:0.03, gapMin:0.8,  g0:4500, g1:700, bonus:2 } };
+let mode = "easy";
+const goal = () => MODES[mode].g0 + level * MODES[mode].g1;
+const unlFor = m => m === "easy" ? save.unlocked : m === "medium" ? save.unlockedM : save.unlockedH;
+const getUnl = () => unlFor(mode);
+const setUnl = v => { if (mode === "easy") save.unlocked = v; else if (mode === "medium") save.unlockedM = v; else save.unlockedH = v; };
+const rkey = i => mode === "easy" ? i : mode[0] + i;   // best-reached % is kept separately for each mode
+const getReach = i => save.reach[rkey(i)] || 0;
+const setReach = (i, v) => { save.reach[rkey(i)] = Math.max(getReach(i), v); };
+const obsFor = i => mode === "easy" ? LEVELS[i][5] : mode === "medium" ? LEVELS[Math.min(i + 5, 19)][5] : ALL_OBS;
 let musicOn = !save.musicOff;
 let abUsed = false, activeKey = "";   // activeKey = the ability running right now (its seconds show on the Abilities button)
 let fx = {}, reach = 0, shown = [], trayOpen = false, abNote = "";
@@ -98,9 +111,9 @@ function show(title, body) {
 }
 function menu() {
   state = "menu"; things = [];
-  show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("levels","Play",0,'class="main"')}
+  show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("difficulty","Play",0,'class="main"')}
     ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}${btn("resetAsk","Reset progress")}</div>
-    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 37 - smaller ability tiles</small></p>`);
+    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 39 - Easy, Medium and Hard modes</small></p>`);
 }
 function resetAsk() {
   show("Reset progress?", `<p>This deletes your coins, levels, vehicles, characters, upgrades, abilities and premium unlocks. It cannot be undone.</p>
@@ -146,9 +159,16 @@ function drawGift() {
   item(1.7, cx, () => { ctx.scale(1.25, 1.25); rider(ctx, 0, 0, GIFT.vehicle, save.skin); }, VEHICLES[GIFT.vehicle][0], "Special vehicle unlocked");
   item(2.4, cx + 150, () => { ctx.scale(1.5, 1.5); rider(ctx, 0, 0, -1, GIFT.skin); }, SKINS[GIFT.skin][0], "Special character unlocked");
 }
+function difficulty() {   // Play opens three big boxes: Easy (green), Medium (yellow), Hard (red)
+  show("Choose difficulty", `<div class="menu">${Object.keys(MODES).map(m => { const c = MODES[m];
+    return btn("mode", `<b>${c.name.toUpperCase()}</b><span>${c.n} levels</span><small>${Math.min(unlFor(m), c.n)} / ${c.n} unlocked</small>`, m, `class="diff" style="--c:${c.color};--t:${c.text}"`); }).join("")}
+    ${btn("menu","Back")}</div>`);
+}
 function levels() {
-  show("Levels", `<div class="grid">${LEVELS.map((l, i) => btn("start", `${i + 1}. ${l[0]}<small>${i < save.unlocked ? "Best " + Math.round((save.reach[i] || 0) * 100) + "%" : "Locked"}</small>`, i,
-    i < save.unlocked ? "" : "disabled")).join("")}</div><div class="menu">${btn("menu","Back")}</div>`);
+  const c = MODES[mode];
+  show(c.name + " levels", `<div class="grid">${Array.from({ length:c.n }, (_, i) => btn("start", `${i + 1}. ${LEVELS[i][0]}<small>${i < getUnl() ? "Best " + Math.round(getReach(i) * 100) + "%" : "Locked"}</small>`, i,
+    `style="border-color:${c.color}" ${i < getUnl() ? "" : "disabled"}`)).join("")}</div><div class="menu">${btn("difficulty","Back")}</div>`);
+  $("panel").querySelector("h1").style.color = c.color;
 }
 function card(kind, list, i, owned, sel) {
   const has = owned.includes(i), r = RAR[list[i][1]], price = kind === "vehicle" ? list[i][3] : list[i][4], prem = list[i][1] === 5;
@@ -176,10 +196,8 @@ function shop(note = "") {
   previews();
 }
 const vkey = i => VEHICLES[i][0].toUpperCase().replace(/[^A-Z0-9]+/g, "-");
-function premiumVehicle(i, note = "") {   // tapping a locked vehicle: JazzCash steps, then a code unlocks that vehicle forever
-  show(VEHICLES[i][0], `<canvas width="140" height="90" data-v="${i}" data-s="${save.skin}"></canvas><p>Unlock <b>${VEHICLES[i][0]}</b> forever: pay once and it is yours.</p>${note ? `<p>${note}</p>` : ""}
-    <ol class="steps"><li>Tap "Pay with JazzCash" and send the payment.</li><li>The owner sends you a code that starts with <b>${vkey(i)}-</b></li><li>Tap "Enter code" and type it in.</li></ol>
-    <div class="menu">${btn("payv","Pay with JazzCash",i,'class="main"')}${btn("redeemv","Enter code",i)}${btn("shop","Back")}</div>`);
+function premiumVehicle(i, note = "") {
+  show(VEHICLES[i][0], `<canvas width="140" height="90" data-v="${i}" data-s="${save.skin}"></canvas><p>Premium car</p>${note ? `<p>${note}</p>` : ""}<div class="menu">${btn("shop","Back")}</div>`);
   previews();
 }
 function redeemVehicle(i) {
@@ -201,9 +219,7 @@ function skins(note = "") {
 }
 const skey = i => SKINS[i][0].toUpperCase().replace(/[^A-Z0-9]+/g, "-");
 function premiumSkin(i, note = "") {
-  show(SKINS[i][0], `<canvas width="140" height="90" data-v="${save.vehicle}" data-s="${i}"></canvas><p>Unlock <b>${SKINS[i][0]}</b> forever: pay once and it is yours.</p>${note ? `<p>${note}</p>` : ""}
-    <ol class="steps"><li>Tap "Pay with JazzCash" and send the payment.</li><li>The owner sends you a code that starts with <b>${skey(i)}-</b></li><li>Tap "Enter code" and type it in.</li></ol>
-    <div class="menu">${btn("pays","Pay with JazzCash",i,'class="main"')}${btn("redeems","Enter code",i)}${btn("skins","Back")}</div>`);
+  show(SKINS[i][0], `<canvas width="140" height="90" data-v="${save.vehicle}" data-s="${i}"></canvas><p>Premium character</p>${note ? `<p>${note}</p>` : ""}<div class="menu">${btn("skins","Back")}</div>`);
   previews();
 }
 function redeemSkin(i) {
@@ -257,11 +273,9 @@ function abilities(note = "") {
     <div class="menu">${btn("resume","Back to game",0,'class="main"')}</div>`);
   previews();
 }
-function premiumAbility(k, note = "") {   // tapping a locked premium ability shows the JazzCash steps
+function premiumAbility(k, note = "") {   // premium item info screen: no payment or code buttons
   const a = ABIL.find(x => x[0] === k);
-  show(a[1], `<canvas width="48" height="48" data-i="${k}" class="big"></canvas><p><b>${a[4]}</b><br>Premium abilities are permanent: pay once and keep them.</p>${note ? `<p>${note}</p>` : ""}
-    <ol class="steps"><li>Tap "Pay with JazzCash" and send the payment.</li><li>The owner sends you a premium code.</li><li>Tap "Enter code" and type it in.</li></ol>
-    <div class="menu">${btn("pay","Pay with JazzCash",k,'class="main"')}${btn("redeem","Enter code","ability")}${btn("abilities","Back")}</div>`);
+  show(a[1], `<canvas width="48" height="48" data-i="${k}" class="big"></canvas><p><b>${a[4]}</b></p><p>Premium ability</p>${note ? `<p>${note}</p>` : ""}<div class="menu">${btn("abilities","Back")}</div>`);
   previews();
 }
 function openAbilities() {   // abilities are managed inside a run: the game pauses while you roll or equip
@@ -383,13 +397,13 @@ function car(c, x, y, col, o) {
 /* ---------- gameplay ---------- */
 function resume() { state = "run"; $("panel").hidden = true; $("hud").hidden = $("pad").hidden = $("abil").hidden = false; buildAbil(); }
 function start(i) {
-  level = i; things = []; sparks = []; pops = []; distance = coins = 0; gap = 400; speed = 300 + i * 22; fx = {}; reach = 0; trayOpen = false; abNote = ""; abUsed = false; activeKey = ""; $("mark").style.left = Math.round((save.reach[i] || 0) * 100) + "%";
+  level = i; things = []; sparks = []; pops = []; distance = coins = 0; gap = 400; speed = MODES[mode].v0 + i * MODES[mode].dv; fx = {}; reach = 0; trayOpen = false; abNote = ""; abUsed = false; activeKey = ""; $("mark").style.left = Math.round(getReach(i) * 100) + "%";
   p = { x:110, y:ground, vy:0, jumps:0, slide:0, safe:0, armor:upg().armor, djCd:0 };
   resume(); beep(440, 660, 0.1);
 }
 function pause() {
   if (state !== "run") return;
-  state = "pause"; trayOpen = false; save.reach[level] = Math.max(save.reach[level] || 0, reach); store();
+  state = "pause"; trayOpen = false; setReach(level, reach); store();
   pauseScreen();
 }
 function pauseScreen() {
@@ -397,13 +411,13 @@ function pauseScreen() {
 }
 const NAMES = { spike:"a spike", tall:"a tall spike", bar:"the hanging box", saw:"a saw", drone:"a drone", rocks:"spiky rocks", mace:"the spiked ball", zap:"the electric beam", laser:"the laser", turret:"a turret" };
 function end(won, cause = "") {
-  state = "end"; if (won) reach = 1; save.reach[level] = Math.max(save.reach[level] || 0, reach);
-  const bonus = won ? 30 + level * 15 : 0;
+  state = "end"; if (won) reach = 1; setReach(level, reach);
+  const bonus = won ? Math.round((30 + level * 15) * MODES[mode].bonus) : 0;
   save.coins += coins + bonus;
-  if (won) save.unlocked = Math.max(save.unlocked, Math.min(20, level + 2));
+  if (won) setUnl(Math.max(getUnl(), Math.min(MODES[mode].n, level + 2)));
   store(); beep(won ? 500 : 300, won ? 1400 : 50, 0.5);
-  show(won ? "Level completed" : "Game over", `<p>${cause ? "You hit " + NAMES[cause] + ". " : ""}Reached ${Math.round(reach * 100)}% (best ${Math.round(save.reach[level] * 100)}%). Coins collected: ${coins}. Level bonus: ${bonus}. Balance: ${save.coins}.</p><div class="menu">
-    ${won && level < 19 ? btn("start","Next level",level + 1,'class="main"') : ""}${btn("start",won ? "Replay" : "Restart",level)}
+  show(won ? "Level completed" : "Game over", `<p>${cause ? "You hit " + NAMES[cause] + ". " : ""}Reached ${Math.round(reach * 100)}% (best ${Math.round(getReach(level) * 100)}%). Coins collected: ${coins}. Level bonus: ${bonus}. Balance: ${save.coins}.</p><div class="menu">
+    ${won && level < MODES[mode].n - 1 ? btn("start","Next level",level + 1,'class="main"') : ""}${btn("start",won ? "Replay" : "Restart",level)}
     ${btn("shop","Vehicle shop")}${btn("menu","Main menu")}</div>`);
 }
 function jump() {   // first press = jump, second press in the air = double jump (10 second cooldown)
@@ -417,7 +431,7 @@ function slide() {
   p.slide = 0.6; beep(200, 120, 0.1);
 }
 function spawn() {
-  const types = LEVELS[level][5], type = types[Math.random() * types.length | 0], x = W + 40;
+  const types = obsFor(level), type = types[Math.random() * types.length | 0], x = W + 40;
   let [w, h, lift] = { spike:[34,40,0], tall:[30,85,0], bar:[70,50,38], saw:[40,40,0], drone:[46,26,40], rocks:[60,46,0], mace:[46,46,40], zap:[92,20,20], laser:[92,14,44], turret:[42,42,0], train:[230,60,0], fbar:[54,130,40] }[type];
   if (level === 1 && type === "bar") [w, h] = [46, 30]; // smaller boxes in level 2
   things.push({ type, x, y:ground - lift - h, w, h });
@@ -427,7 +441,7 @@ function spawn() {
   }
   const high = Math.random() < 0.5 ? 30 : 120;
   for (let i = 0; i < 3; i++) things.push({ type:"coin", x:x + 170 + i * 36, y:ground - high, w:0, h:0 });
-  gap = speed * (Math.max(0.8, 1.25 - level * 0.03) + Math.random() * 0.4);
+  gap = speed * (Math.max(MODES[mode].gapMin, MODES[mode].gap0 - level * MODES[mode].gap1) + Math.random() * 0.4);
 }
 function update(dt) {
   if (state === "giftopen") {   // confetti while the gift opens, then the summary panel
@@ -443,7 +457,7 @@ function update(dt) {
   sparks = sparks.filter(s => s.life > 0);
   pops.forEach(q => { q.y -= 45 * dt; q.life -= dt; }); pops = pops.filter(q => q.life > 0);
   if (state !== "run") return;
-  speed = Math.min(900, speed + (3 + level * 0.35) * dt);
+  speed = Math.min(MODES[mode].cap, speed + (MODES[mode].a0 + level * MODES[mode].a1) * dt);
   const sp = speed * (fx.dash > 0 ? 2.4 : fx.boost > 0 ? 1.35 : 1);
   distance += sp * dt; gap -= sp * dt; p.slide -= dt; p.safe -= dt;
   p.vy += 2000 * dt; p.y += p.vy * dt;
@@ -615,7 +629,7 @@ function draw() {
   if (state === "run" || state === "pause") { const tot = save.coins + coins, el = $("abnum");   // live coin counter with a little pulse
     if (el && tot !== lastTot) { lastTot = tot; el.textContent = tot; } const k = Math.max(0, pulseUntil - time) / 0.25, box = $("abcoins"); if (box) box.style.transform = "scale(" + (1 + 0.35 * k) + ")"; }
   if (state === "run") {
-    $("stats").textContent = `Level ${level + 1} | Score ${Math.floor(distance / 20) + coins * 25} | Coins ${coins} (bank ${save.coins}) | Armor ${p.armor} | Double jump ${p.djCd > 0 ? Math.ceil(p.djCd) + "s" : "ready"}` + ABIL.filter(a => fx[a[0]] > 0).map(a => " | " + a[1] + " " + Math.ceil(fx[a[0]])).join("");
+    $("stats").textContent = `${MODES[mode].name} ${level + 1} | Score ${Math.floor(distance / 20) + coins * 25} | Coins ${coins} (bank ${save.coins}) | Armor ${p.armor} | Double jump ${p.djCd > 0 ? Math.ceil(p.djCd) + "s" : "ready"}` + ABIL.filter(a => fx[a[0]] > 0).map(a => " | " + a[1] + " " + Math.ceil(fx[a[0]])).join("");
     $("bar").style.width = Math.min(100, distance / goal() * 100) + "%";
   }
 }
@@ -662,7 +676,7 @@ function startMusic() {   // browsers only allow sound after a tap or key press,
   } catch (e) {}
 }
 function stopMusic() { clearInterval(MUSIC.timer); MUSIC.timer = 0; }
-const actions = { giftopen:giftOpen, giftdone:menu, resetAsk, resetDo,   music:() => { musicOn = !musicOn; save.musicOff = !musicOn; store(); musicOn ? startMusic() : stopMusic(); state === "pause" ? pauseScreen() : menu(); },
+const actions = { difficulty:() => difficulty(), mode:m => { mode = m; levels(); }, giftopen:giftOpen, giftdone:menu, resetAsk, resetDo,   music:() => { musicOn = !musicOn; save.musicOff = !musicOn; store(); musicOn ? startMusic() : stopMusic(); state === "pause" ? pauseScreen() : menu(); },
   menu, levels, shop:() => shop(), skins:() => skins(), abilities:() => abilities(), equip:k => { if (PREMIUM_ABIL.includes(k) && !unlocked("ability")) return premiumAbility(k); save.abEquip = k; store(); abilities(); },
   pay:k => { if (PREMIUM_URL) window.open(PREMIUM_URL, "_blank"); premiumAbility(k, PREMIUM_URL ? PREMIUM_INFO : "Payment link is not set up yet. " + PREMIUM_INFO); }, premium:f => premium(f), redeem:f => redeem(f), roll,
   resume, start:i => start(+i),
