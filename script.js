@@ -68,8 +68,8 @@ let things = [], sparks = [], pops = [], speed = 0, distance = 0, coins = 0, gap
 // difficulty modes: levels, starting speed, speed per level, speed cap, acceleration, gap between obstacles (seconds), level length, coin bonus
 const MODES = {
   easy:   { name:"Easy",   color:"#2ecc71", text:"#10131f", n:20, v0:260, dv:10, cap:560, a0:2, a1:0.12, gap0:1.45, gap1:0.02, gapMin:1.1,  g0:3200, g1:300, bonus:1 },
-  medium: { name:"Medium", color:"#f1c40f", text:"#10131f", n:15, v0:340, dv:24, cap:760, a0:3, a1:0.25, gap0:1.25, gap1:0.02, gapMin:0.95, g0:6000, g1:900, bonus:1.5 },
-  hard:   { name:"Hard",   color:"#e74c3c", text:"#ffffff", n:10, v0:450, dv:38, cap:900, a0:4, a1:0.45, gap0:1.1,  gap1:0.03, gapMin:0.8,  g0:11000, g1:1400, bonus:2 } };
+  medium: { name:"Medium", color:"#f1c40f", text:"#10131f", n:15, v0:340, dv:24, cap:760, a0:3, a1:0.25, gap0:1.25, gap1:0.02, gapMin:0.95, g0:10000, g1:1200, bonus:1.5 },
+  hard:   { name:"Hard",   color:"#e74c3c", text:"#ffffff", n:10, v0:450, dv:38, cap:900, a0:4, a1:0.45, gap0:1.1,  gap1:0.03, gapMin:0.8,  g0:16000, g1:2000, bonus:2 } };
 let mode = "easy";
 const goal = () => MODES[mode].g0 + level * MODES[mode].g1;
 const unlFor = m => m === "easy" ? save.unlocked : m === "medium" ? save.unlockedM : save.unlockedH;
@@ -88,6 +88,9 @@ function resize() {
   W = cw / k; H = ch / k; ground = H * (ch > cw ? 0.68 : 0.8);
   canvas.width = cw * r; canvas.height = ch * r; ctx.setTransform(k * r, 0, 0, k * r, 0, 0);
   p.y += ground - old; things.forEach(t => t.y += ground - old);
+  const ab = $("abil");   // upright phone: sit just under the ground line (empty snow area), never over the character; landscape: CSS default (left, middle)
+  if (ab && ab.style) { const up = ch > cw, top = Math.round(ground * k + 12), sc = Math.max(0.6, Math.min(1, (ch - 92 - top - 4) / 112));   // 112 = height of the block, 92 = Slide/Jump row
+    ab.style.top = up ? top + "px" : ""; ab.style.bottom = up ? "auto" : ""; ab.style.transform = up ? (sc < 1 ? "scale(" + sc.toFixed(2) + ")" : "none") : ""; ab.style.transformOrigin = up ? "left top" : ""; }
 }
 function beep(a, b, len) {
   try {
@@ -113,7 +116,7 @@ function menu() {
   state = "menu"; things = [];
   show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("difficulty","Play",0,'class="main"')}
     ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}${btn("resetAsk","Reset progress")}</div>
-    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 40 - longer Medium/Hard, ability block clear of the player on phones</small></p>`);
+    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 41 - ability block placed under the ground line on phones, longer Medium/Hard</small></p>`);
 }
 function resetAsk() {
   show("Reset progress?", `<p>This deletes your coins, levels, vehicles, characters, upgrades, abilities and premium unlocks. It cannot be undone.</p>
