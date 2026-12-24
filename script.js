@@ -67,9 +67,9 @@ let p = { x:110, y:360, vy:0, jumps:0, slide:0, safe:0, armor:0, djCd:0 };
 let things = [], sparks = [], pops = [], speed = 0, distance = 0, coins = 0, gap = 0;
 // difficulty modes: levels, starting speed, speed per level, speed cap, acceleration, gap between obstacles (seconds), level length, coin bonus
 const MODES = {
-  easy:   { name:"Easy",   color:"#2ecc71", text:"#10131f", n:20, v0:260, dv:10, cap:560, a0:2, a1:0.12, gap0:1.45, gap1:0.02, gapMin:1.1,  g0:3200, g1:300, bonus:1 },
-  medium: { name:"Medium", color:"#f1c40f", text:"#10131f", n:15, v0:340, dv:24, cap:760, a0:3, a1:0.25, gap0:1.25, gap1:0.02, gapMin:0.95, g0:10000, g1:1200, bonus:1.5 },
-  hard:   { name:"Hard",   color:"#e74c3c", text:"#ffffff", n:10, v0:450, dv:38, cap:900, a0:4, a1:0.45, gap0:1.1,  gap1:0.03, gapMin:0.8,  g0:16000, g1:2000, bonus:2 } };
+  easy:   { name:"Easy",   color:"#2ecc71", text:"#10131f", n:20, v0:260, dv:10, cap:560, a0:2, a1:0.12, gap0:1.45, gap1:0.02, gapMin:1.1,  g0:6000, g1:500, bonus:1 },
+  medium: { name:"Medium", color:"#f1c40f", text:"#10131f", n:15, v0:340, dv:24, cap:760, a0:3, a1:0.25, gap0:1.25, gap1:0.02, gapMin:0.95, g0:14000, g1:1500, bonus:1.5 },
+  hard:   { name:"Hard",   color:"#e74c3c", text:"#ffffff", n:10, v0:450, dv:38, cap:900, a0:4, a1:0.45, gap0:1.1,  gap1:0.03, gapMin:0.8,  g0:24000, g1:2800, bonus:2 } };
 let mode = "easy";
 const goal = () => MODES[mode].g0 + level * MODES[mode].g1;
 const unlFor = m => m === "easy" ? save.unlocked : m === "medium" ? save.unlockedM : save.unlockedH;
@@ -116,7 +116,7 @@ function menu() {
   state = "menu"; things = [];
   show("Shadow Runner", `<p>Coins: ${save.coins}</p><div class="menu">${btn("difficulty","Play",0,'class="main"')}
     ${btn("shop","Vehicles")}${btn("skins","Characters")}${btn("music", "Music: " + (musicOn ? "On" : "Off"))}${btn("resetAsk","Reset progress")}</div>
-    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 41 - ability block placed under the ground line on phones, longer Medium/Hard</small></p>`);
+    <p>Jump: W, Space, Up or tap. Slide: S, Down or swipe down. Abilities are inside a run: tap the Abilities button to roll or equip, then tap your ability (or press Q). Press jump twice for a double jump (10 s cooldown).</p><p><small>Version 42 - longer levels in all modes</small></p>`);
 }
 function resetAsk() {
   show("Reset progress?", `<p>This deletes your coins, levels, vehicles, characters, upgrades, abilities and premium unlocks. It cannot be undone.</p>
